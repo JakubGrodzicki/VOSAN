@@ -121,9 +121,8 @@ end
 
 --- Wywolywana co klatke. `on_recording_finished(start_pos, end_pos, new_items)`
 --- jest wolane wylacznie gdy nagrywanie sie zakonczylo i powstal co najmniej
---- jeden nowy item na uzbrojonej sciezce. `new_items` to lista MediaItem -
---- pozwala wywolujacemu zapamietac, co dokladnie powstalo (np. do cofniecia
---- ujecia pod Ctrl+Z - patrz VOSAN.lua).
+--- jeden nowy item na uzbrojonej sciezce. `new_items` to lista MediaItem,
+--- ktore powstaly w tym nagraniu.
 function M.poll(on_recording_finished)
   local playstate = reaper.GetPlayState()
   local is_recording = (playstate & 4) == 4
@@ -159,6 +158,13 @@ function M.poll(on_recording_finished)
   end
 
   was_recording = is_recording
+end
+
+--- true od zatrzymania nagrywania do chwili, gdy watcher przypisze nowy item
+--- (albo minie PENDING_TIMEOUT). W tym oknie reczne przypisanie itemu (Ctrl+W)
+--- nalozyloby sie na przypisanie z watchera.
+function M.is_pending()
+  return pending_deadline ~= nil
 end
 
 return M

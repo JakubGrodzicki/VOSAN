@@ -24,8 +24,8 @@ if not reaper.APIExists('ImGui_CreateContext') then
 end
 
 local vosan_state = require("vosan_state")
-local regions = require("vosan_regions")
 local recorder = require("vosan_recorder")
+local take = require("vosan_take")
 local ui = require("vosan_ui")
 
 local state = vosan_state.new()
@@ -44,40 +44,10 @@ local ctx = reaper.ImGui_CreateContext('VOSAN - Voice Over Script Auto Namer')
 -- w API miedzy wersjami ReaImGui, wiec brak fontu nie przerywa startu skryptu.
 pcall(ui.init_fonts, ctx)
 
-local function on_recording_finished(start_pos, end_pos, new_items)
-  local recorded_row = state.selected and state.rows[state.selected]
-  local name
-
-  if recorded_row and recorded_row.script_name_safe ~= "" then
-    name = recorded_row.script_name_safe
-  elseif recorded_row then
-    name = "NIEPRZYPISANE_" .. os.date("%Y%m%d_%H%M%S")
-    state.last_warning = "Wybrana kwestia nie ma nazwy skryptu - region nazwano '" .. name ..
-      "'. Popraw nazwe regionu recznie w REAPERze."
-  else
-    name = "NIEPRZYPISANE_" .. os.date("%Y%m%d_%H%M%S")
-    state.last_warning = "Nie wybrano zadnej kwestii przed nagraniem - region nazwano '" .. name ..
-      "'. Zaznacz wlasciwy wiersz i popraw nazwe regionu recznie."
-  end
-
-  regions.create_or_replace_region(name, start_pos, end_pos)
-  state.regions_dirty = true
-
-  -- Zapamietane do Ctrl+Z (patrz vosan_ui.lua) - pozwala cofnac dokladnie to,
-  -- co powstalo przy TYM nagraniu (item(y) + region), bez trzymania calej
-  -- historii ujec.
-  state.last_take = { items = new_items, region_name = name }
-
-  if recorded_row and recorded_row.script_name_safe ~= "" and state.auto_advance then
-    vosan_state.select_next(state)
-  end
-
-  -- Przesuwa kursor edycji na koniec wlasnie nagranej kwestii (+ zapasu), zeby
-  -- realizator mogl od razu nacisnac Record na kolejne ujecie bez recznego
-  -- przestawiania kursora na timeline'ie.
-  if state.auto_move_cursor then
-    reaper.SetEditCurPos(end_pos + (state.post_record_gap or 0), true, false)
-  end
+-- Nazwanie regionu, auto-przejscie i przesuniecie kursora siedza w
+-- vosan_take.commit - ta sama sciezka obsluguje Ctrl+W (patrz vosan_ui.lua).
+local function on_recording_finished(start_pos, end_pos)
+  take.commit(state, start_pos, end_pos)
 end
 
 -- Jesli ten sam blad powtarza sie klatka po klatce (np. ReaImGui nie moze
@@ -105,6 +75,7 @@ local function loop()
   else
     consecutive_rec_errors = 0
   end
+  state.recorder_pending = recorder.is_pending()
 
   local open = true
   local ok_ui, result = pcall(ui.frame, ctx, state)

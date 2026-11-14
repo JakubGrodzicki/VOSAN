@@ -115,6 +115,30 @@ VOSAN nie wymaga innych zewnętrznych bibliotek. Parser CSV, parser XLSX oraz ob
 
 Skrót `Ctrl+C` w oknie VOSAN kopiuje do schowka treść kwestii z panelu „Teraz nagrywasz”. Skrót działa, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane.
 
+### Cofanie kwestii i przypisanie itemu
+
+Oba skróty działają, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane.
+
+**`Ctrl+Z` — cofnij kwestię.** VOSAN usuwa region kwestii i ustawia na niej wybór. Nagrany item zostaje na osi czasu. Skrót możesz nacisnąć wiele razy z rzędu.
+
+- Jeśli wybrana kwestia ma region, VOSAN usuwa ten region. Wybór zostaje na miejscu.
+- W innym przypadku VOSAN szuka w górę listy najbliższej kwestii z regionem. Kwestie bez regionu i kwestie drugiej postaci są pomijane.
+- Komunikat w panelu „Teraz nagrywasz” podaje nazwę usuniętego regionu.
+
+**`Ctrl+W` — przypisz zaznaczony item.** Użyj tego skrótu, gdy cofnąłeś o jedną kwestię za dużo.
+
+1. Kliknij w tabeli kwestię, do której należy nagranie.
+2. Zaznacz jeden item na osi czasu REAPERa.
+3. Kliknij panel „Teraz nagrywasz” albo pasek tytułu okna VOSAN. Nie klikaj wiersza tabeli, bo zmienisz wybraną kwestię.
+4. Naciśnij `Ctrl+W`.
+
+VOSAN tworzy region wokół itemu i nadaje mu nazwę wybranej kwestii. Dalej działa tak samo jak po nagraniu: przechodzi do następnej kwestii i przesuwa kursor o „Odstęp po nagraniu”. Jeśli zaznaczysz zero itemów albo więcej niż jeden, VOSAN nie zrobi nic i pokaże komunikat.
+
+> **Uwaga:**
+> - Przy włączonej opcji „Pomijaj kwestie już nagrane” `Ctrl+Z` może cofnąć kwestię z wcześniejszej sesji. Przykład: kwestie 2 i 3 są już nagrane, nagrywasz kwestię 1, wybór przechodzi na kwestię 4. `Ctrl+Z` cofnie wtedy kwestię 3. Sprawdź nazwę w komunikacie.
+> - Drugie `Ctrl+W` bez zmiany zaznaczenia przypisze ten sam item do następnej kwestii. Cofnij to skrótem `Ctrl+Z`.
+> - Kwestie o tej samej nazwie skryptu mają wspólny region. `Ctrl+Z` cofa je razem.
+
 ### Funkcje automatyzacji
 
 - **Auto-przejście:** Jeśli opcja „Auto-przejście do następnej kwestii po nagraniu” jest zaznaczona (ustawienie domyślne), VOSAN automatycznie zaznaczy kolejną kwestię z listy.

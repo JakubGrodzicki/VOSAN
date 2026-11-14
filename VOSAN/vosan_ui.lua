@@ -31,6 +31,7 @@ local csv = require("vosan_csv")
 local xlsx = require("vosan_xlsx")
 local regions = require("vosan_regions")
 local scroll = require("vosan_scroll")
+local take = require("vosan_take")
 
 local M = {}
 
@@ -535,11 +536,9 @@ local function draw_now_recording_panel(ctx, state, dl)
   -- Skroty dzialaja tylko z fokusem na tym oknie (patrz shortcuts_active) -
   -- aktor sam by ich nie zgadl, wiec przypominamy o nich tu, gdzie i tak
   -- patrzy w trakcie nagrywania.
-  local hint = "Ctrl+R: nagraj  |  Spacja: stop  |  Ctrl+C: kopiuj kwestie  |  Ctrl+Z: cofnij ostatnie ujecie"
-  if state.last_take then
-    hint = hint .. " (ostatnie: " .. state.last_take.region_name .. ")"
-  end
-  -- Krotki komunikat po Ctrl+Z zastepuje te sama linie na ok. 1,5 s - dzieki
+  local hint = "Ctrl+R: nagraj  |  Spacja: stop  |  Ctrl+C: kopiuj kwestie  |  "
+    .. "Ctrl+Z: cofnij kwestie (usun region)  |  Ctrl+W: przypisz zaznaczony item"
+  -- Krotki komunikat po skrocie zastepuje te sama linie na ok. 1,5 s - dzieki
   -- temu nie powstaje nowy blok, ktory przesuwalby tresc kwestii w dol.
   local notice = state.undo_notice
   if notice and reaper.time_precise() < notice.until_t then
@@ -1236,7 +1235,7 @@ local function refresh_regions_if_needed(state)
   end
 end
 
--- === Skroty klawiszowe (Ctrl+R / Spacja / Ctrl+Z) =========================
+-- === Skroty klawiszowe (Ctrl+R / Spacja / Ctrl+Z / Ctrl+W / Ctrl+C) =======
 -- Aktor nagrywa z rekami zajetymi sluchawkami/mikrofonem - przelaczanie
 -- fokusu do okna Reapera tylko po to, zeby nacisnac R albo spacje, jest
 -- realnym tarciem przy KAZDYM ujeciu. Te skroty dzialaja z fokusem na oknie
@@ -1277,41 +1276,39 @@ local function handle_transport_shortcuts(ctx)
   end
 end
 
---- Ctrl+Z cofa OSTATNIE ujecie (state.last_take, ustawiane w
---- VOSAN.lua:on_recording_finished): usuwa nagrany item, usuwa jego region i
---- przesuwa wybor na poprzednia pasujaca kwestie (select_prev - ta sama
---- logika MC/NPC i skip_recorded co przy skoku w przod). Jednopoziomowe -
---- brak stosu cofania, zgodnie z tym o co poproszono.
+--- Ctrl+Z cofa kwestie: usuwa SAM region (item zostaje na timeline'ie) i
+--- ustawia wybor na cofnietej kwestii. Cel wyznacza
+--- vosan_state.find_undo_target - wybrana kwestia, jesli ma region, a w innym
+--- przypadku najblizsza wczesniejsza z regionem. Nie ma pamieci "ostatniego
+--- ujecia", wiec skrot dziala dowolna liczbe razy z rzedu.
+---
+--- Ctrl+W jest odwrotnoscia: region wokol jednego zaznaczonego itemu dostaje
+--- nazwe wybranej kwestii, dalej jak po nagraniu (auto-przejscie, kursor).
+--- Cala logika jest w vosan_take - tu tylko klawisz i komunikat.
 local UNDO_NOTICE_SECONDS = 1.5
+-- Odmowa (Ctrl+W albo Ctrl+Z) mowi aktorowi, co ma poprawic - potrzebuje
+-- czasu na przeczytanie.
+local REFUSAL_NOTICE_SECONDS = 3.0
+
+local function ctrl_key_pressed(ctx, key)
+  return shortcuts_active(ctx)
+    and reaper.ImGui_GetKeyMods(ctx) == reaper.ImGui_Mod_Ctrl()
+    and reaper.ImGui_IsKeyPressed(ctx, key, false)
+end
+
+local function show_notice(state, ok, text)
+  state.undo_notice = { text = text,
+    until_t = reaper.time_precise() + (ok and UNDO_NOTICE_SECONDS or REFUSAL_NOTICE_SECONDS) }
+end
 
 local function handle_undo_shortcut(ctx, state)
-  if not shortcuts_active(ctx) then return end
-  local mods = reaper.ImGui_GetKeyMods(ctx)
-  if mods ~= reaper.ImGui_Mod_Ctrl()
-    or not reaper.ImGui_IsKeyPressed(ctx, reaper.ImGui_Key_Z(), false) then
-    return
-  end
+  if not ctrl_key_pressed(ctx, reaper.ImGui_Key_Z()) then return end
+  show_notice(state, take.undo_line(state))
+end
 
-  if not state.last_take then
-    state.undo_notice = { text = "Brak ostatniego ujecia do cofniecia.",
-      until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
-    return
-  end
-
-  local take = state.last_take
-  state.last_take = nil
-  regions.delete_take(take.items, take.region_name)
-
-  -- select_prev czyta row.recorded, ktore po delete_take jest JESZCZE
-  -- nieaktualne (odswieza je dopiero refresh_regions_if_needed, wolane PO tej
-  -- funkcji w draw_contents). Bez tego odswiezenia tutaj, skip_recorded
-  -- (domyslnie wlaczone) widzi wlasnie cofnieta kwestie jako wciaz "nagrana"
-  -- i przeskakuje ja, ladujac wybor o kwestie dalej niz powinien.
-  vosan_state.refresh_recorded_status(state, regions.get_region_names_set())
-  state.regions_dirty = true
-  vosan_state.select_prev(state)
-  state.undo_notice = { text = "Cofnieto ostatnie ujecie: " .. take.region_name,
-    until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
+local function handle_assign_shortcut(ctx, state)
+  if not ctrl_key_pressed(ctx, reaper.ImGui_Key_W()) then return end
+  show_notice(state, take.assign_selected_item(state))
 end
 
 --- Ctrl+C kopiuje do schowka tresc aktualnie wybranej kwestii (ta z duzej
@@ -1340,6 +1337,7 @@ end
 function M.draw_contents(ctx, state)
   handle_transport_shortcuts(ctx)
   handle_undo_shortcut(ctx, state)
+  handle_assign_shortcut(ctx, state)
   handle_copy_shortcut(ctx, state)
 
   refresh_regions_if_needed(state)

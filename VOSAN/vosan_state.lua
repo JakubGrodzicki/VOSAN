@@ -59,14 +59,14 @@ function M.new()
     post_record_gap_text = "0.50", -- bufor pola tekstowego dla powyzszej wartosci (patrz vosan_ui)
     duplicates = {},
     last_warning = nil,
-    undo_notice = nil,      -- {text, until_t}: krotki komunikat po Ctrl+Z, znika sam (patrz vosan_ui.lua)
+    undo_notice = nil,      -- {text, until_t}: krotki komunikat po skrocie (Ctrl+Z/C/W), znika sam (patrz vosan_ui.lua)
     last_info = nil,       -- komunikat informacyjny (np. podsumowanie przygotowanego renderu)
     recorded_count = 0,      -- nagrane kwestie w CALYM pliku
     target_total = 0,        -- kwestie w aktualnym zakresie nagrywania (patrz refresh_target_counts)
     target_recorded = 0,     -- z tego juz nagrane
     regions_dirty = true,
     _last_region_refresh = 0,
-    last_take = nil,          -- {items, region_name} ostatniego nagrania - do Ctrl+Z (patrz VOSAN.lua)
+    recorder_pending = false, -- true, gdy watcher czeka na item po Stop (ustawia VOSAN.lua; blokuje Ctrl+W)
     _scroll_anchor = nil,     -- ostatni wybor doprowadzony do widoku tabeli (patrz vosan_scroll)
   }
 end
@@ -236,9 +236,6 @@ function M.load_rows(state, raw_rows, skip_header)
   state.selected = (#rows > 0) and 1 or nil
   state.duplicates = M.find_duplicates(rows)
   state.regions_dirty = true
-  -- Nowy plik = nowy kontekst kwestii; odniesienie do ostatniego ujecia
-  -- sprzed przeladowania nie ma juz sensu do cofniecia pod Ctrl+Z.
-  state.last_take = nil
   M.refresh_filter(state)
   M.refresh_target_counts(state)
   return rows
@@ -401,36 +398,39 @@ function M.select_next(state)
   end
 end
 
---- Lustrzane odbicie select_next (patrz komentarz wyzej) - przesuwa wybor na
---- POPRZEDNI PASUJACY wiersz w obrebie odfiltrowanego zbioru, z ta sama
---- dwuprzebiegowa logika skip_recorded i tym samym row_matches_target
---- (MC/NPC, postac). Uzywane pod Ctrl+Z w oknie VOSAN po cofnieciu ostatniego
---- ujecia - wybor ma wrocic tam, gdzie realizator faktycznie byl przed tym
---- ujeciem, z uwzglednieniem tych samych "udziwnien" co przy skoku w przod.
-function M.select_prev(state)
-  if not state.selected then return end
+--- Wskazuje kwestie, ktorej region ma usunac Ctrl+Z (patrz
+--- vosan_take.undo_line). Zwraca indeks w state.rows albo nil. Niczego nie
+--- zmienia. Wymaga aktualnych flag row.recorded.
+---   1) Wybrana kwestia ma region -> ona sama (np. wylaczone auto-przejscie
+---      albo koniec listy; bez tego nie daloby sie cofnac wlasnie nagranej).
+---   2) W innym przypadku -> najblizsza WCZESNIEJSZA kwestia z regionem, w
+---      obrebie widocznej listy i nagrywanego zakresu (row_matches_target).
+---      Kwestie bez regionu sa pomijane, wiec kolejne wywolania cofaja o
+---      kolejne nagrane kwestie.
+--- Brak wyboru albo wybor spoza widocznej listy -> nil: nie ma punktu, od
+--- ktorego mozna liczyc "wczesniej".
+function M.find_undo_target(state)
+  local sel = state.selected
+  if not sel then return nil end
   local start_pos = nil
   for pos, idx in ipairs(state.filtered) do
-    if idx == state.selected then
+    if idx == sel then
       start_pos = pos
       break
     end
   end
-  if not start_pos then return end
+  if not start_pos then return nil end
 
-  local passes = state.skip_recorded and 2 or 1
-  for pass = 1, passes do
-    local skipping = state.skip_recorded and pass == 1
-    for pos = start_pos - 1, 1, -1 do
-      local idx = state.filtered[pos]
-      local row = state.rows[idx]
-      if row and M.row_matches_target(state, row)
-        and not (skipping and row.recorded) then
-        state.selected = idx
-        return
-      end
+  if state.rows[sel] and state.rows[sel].recorded then return sel end
+
+  for pos = start_pos - 1, 1, -1 do
+    local idx = state.filtered[pos]
+    local row = state.rows[idx]
+    if row and row.recorded and M.row_matches_target(state, row) then
+      return idx
     end
   end
+  return nil
 end
 
 --- Liczniki dla AKTUALNEGO ZAKRESU nagrywania, a nie dla calego pliku.

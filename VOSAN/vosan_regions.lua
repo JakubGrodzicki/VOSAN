@@ -59,32 +59,38 @@ function M.create_or_replace_region(name, start_pos, end_pos)
   return idx
 end
 
---- Odwrotnosc create_or_replace_region: usuwa itemy nagrane w ostatnim ujeciu
---- oraz odpowiadajacy im region (patrz state.last_take w VOSAN.lua). Uzywane
---- pod Ctrl+Z w oknie VOSAN.
+--- Usuwa WSZYSTKIE regiony o podanej nazwie (nie tylko pierwszy) - po
+--- wywolaniu kwestia o tej nazwie na pewno traci status "nagrane". Itemow na
+--- timeline'ie nie rusza. Uzywane pod Ctrl+Z w oknie VOSAN (patrz
+--- vosan_take.undo_line).
 ---
---- Region szukany jest PO NAZWIE (find_region_by_name), tak samo jak w
---- create_or_replace_region, a nie po zapamietanym wczesniej indeksie -
---- indeks moglby sie zdezaktualizowac, gdyby ktos w miedzyczasie recznie
---- edytowal regiony w Region Managerze REAPERa.
---- @param items table lista MediaItem do usuniecia z ich sciezek
---- @param region_name string nazwa regionu utworzonego dla tego ujecia
-function M.delete_take(items, region_name)
-  reaper.Undo_BeginBlock()
+--- Numery regionow sa najpierw zbierane w jednym przejsciu enumeracji, a
+--- usuwane dopiero potem: usuwanie w trakcie enumeracji przesuwa indeksy, a
+--- petla "szukaj-usun" nie skonczylaby sie, gdyby usuniecie sie nie udalo.
+--- @param name string nazwa regionu
+--- @return integer liczba usunietych regionow
+function M.delete_regions_by_name(name)
+  local numbers = {}
+  local i = 0
+  while true do
+    local retval, isrgn, _, _, rname, markrgnindexnumber = reaper.EnumProjectMarkers3(0, i)
+    if retval == 0 then break end
+    if isrgn and rname == name then
+      numbers[#numbers + 1] = markrgnindexnumber
+    end
+    i = i + 1
+  end
+  if #numbers == 0 then return 0 end
 
-  for _, item in ipairs(items or {}) do
-    local track = reaper.GetMediaItemTrack(item)
-    if track then
-      reaper.DeleteTrackMediaItem(track, item)
+  reaper.Undo_BeginBlock()
+  local deleted = 0
+  for _, number in ipairs(numbers) do
+    if reaper.DeleteProjectMarker(0, number, true) then
+      deleted = deleted + 1
     end
   end
-
-  local existing = region_name and M.find_region_by_name(region_name)
-  if existing then
-    reaper.DeleteProjectMarker(0, existing.markrgnindexnumber, true)
-  end
-
-  reaper.Undo_EndBlock("VOSAN: cofnij ostatnie ujecie", -1)
+  reaper.Undo_EndBlock("VOSAN: usun region '" .. name .. "'", -1)
+  return deleted
 end
 
 --- Przygotowuje Region Render Matrix (tylko na sciezce Master) dla podanych regionow.
