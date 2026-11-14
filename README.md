@@ -138,6 +138,8 @@ VOSAN nie wymaga innych zewnętrznych bibliotek. Parser CSV, parser XLSX oraz ob
 
 Skrót `Ctrl+C` w oknie VOSAN kopiuje do schowka treść kwestii z panelu „Teraz nagrywasz”. Skrót działa, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane.
 
+Skrót `Ctrl+S` w oknie VOSAN zapisuje projekt REAPERa. Skrót działa, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane. Podczas nagrywania VOSAN nie zapisuje projektu i pokazuje komunikat.
+
 ### Cofanie kwestii i przypisanie itemu
 
 Oba skróty działają, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane.

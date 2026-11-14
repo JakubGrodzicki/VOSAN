@@ -537,7 +537,8 @@ local function draw_now_recording_panel(ctx, state, dl)
   -- aktor sam by ich nie zgadl, wiec przypominamy o nich tu, gdzie i tak
   -- patrzy w trakcie nagrywania.
   local hint = "Ctrl+R: nagraj  |  Spacja: stop  |  Ctrl+C: kopiuj kwestie  |  "
-    .. "Ctrl+Z: cofnij kwestie (usun region)  |  Ctrl+W: przypisz zaznaczony item"
+    .. "Ctrl+Z: cofnij kwestie (usun region)  |  Ctrl+W: przypisz zaznaczony item  |  "
+    .. "Ctrl+S: zapisz projekt"
   -- Krotki komunikat po skrocie zastepuje te sama linie na ok. 1,5 s - dzieki
   -- temu nie powstaje nowy blok, ktory przesuwalby tresc kwestii w dol.
   local notice = state.undo_notice
@@ -1235,7 +1236,7 @@ local function refresh_regions_if_needed(state)
   end
 end
 
--- === Skroty klawiszowe (Ctrl+R / Spacja / Ctrl+Z / Ctrl+W / Ctrl+C) =======
+-- === Skroty klawiszowe (Ctrl+R / Spacja / Ctrl+Z / Ctrl+W / Ctrl+C / Ctrl+S) =======
 -- Aktor nagrywa z rekami zajetymi sluchawkami/mikrofonem - przelaczanie
 -- fokusu do okna Reapera tylko po to, zeby nacisnac R albo spacje, jest
 -- realnym tarciem przy KAZDYM ujeciu. Te skroty dzialaja z fokusem na oknie
@@ -1334,11 +1335,25 @@ local function handle_copy_shortcut(ctx, state)
     until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
 end
 
+--- Ctrl+S zapisuje biezacy projekt REAPERa (jak File: Save project).
+--- Projekt bez nazwy: REAPER sam otwiera okno "Save As".
+--- Podczas nagrywania odmawiamy - zapis w trakcie nagrania nie jest celem.
+local function handle_save_shortcut(ctx, state)
+  if not ctrl_key_pressed(ctx, reaper.ImGui_Key_S()) then return end
+  if (reaper.GetPlayState() & 4) == 4 then
+    show_notice(state, false, "Zatrzymaj nagrywanie przed zapisem projektu.")
+    return
+  end
+  reaper.Main_SaveProject(0, false)
+  show_notice(state, true, "Zapisano projekt.")
+end
+
 function M.draw_contents(ctx, state)
   handle_transport_shortcuts(ctx)
   handle_undo_shortcut(ctx, state)
   handle_assign_shortcut(ctx, state)
   handle_copy_shortcut(ctx, state)
+  handle_save_shortcut(ctx, state)
 
   refresh_regions_if_needed(state)
 
