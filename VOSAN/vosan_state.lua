@@ -59,7 +59,8 @@ function M.new()
     post_record_gap_text = "0.50", -- bufor pola tekstowego dla powyzszej wartosci (patrz vosan_ui)
     duplicates = {},
     last_warning = nil,
-    last_info = nil,        -- komunikat informacyjny (np. podsumowanie przygotowanego renderu)
+    undo_notice = nil,      -- {text, until_t}: krotki komunikat po Ctrl+Z, znika sam (patrz vosan_ui.lua)
+    last_info = nil,       -- komunikat informacyjny (np. podsumowanie przygotowanego renderu)
     recorded_count = 0,      -- nagrane kwestie w CALYM pliku
     target_total = 0,        -- kwestie w aktualnym zakresie nagrywania (patrz refresh_target_counts)
     target_recorded = 0,     -- z tego juz nagrane

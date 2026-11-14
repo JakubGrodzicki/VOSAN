@@ -539,7 +539,15 @@ local function draw_now_recording_panel(ctx, state, dl)
   if state.last_take then
     hint = hint .. " (ostatnie: " .. state.last_take.region_name .. ")"
   end
-  colored_text(ctx, COLOR_DIM, hint)
+  -- Krotki komunikat po Ctrl+Z zastepuje te sama linie na ok. 1,5 s - dzieki
+  -- temu nie powstaje nowy blok, ktory przesuwalby tresc kwestii w dol.
+  local notice = state.undo_notice
+  if notice and reaper.time_precise() < notice.until_t then
+    colored_text(ctx, COLOR_TARGET, notice.text)
+  else
+    state.undo_notice = nil
+    colored_text(ctx, COLOR_DIM, hint)
+  end
 
   if wrap_ok then
     pcall(reaper.ImGui_PopTextWrapPos, ctx)
@@ -1274,6 +1282,8 @@ end
 --- przesuwa wybor na poprzednia pasujaca kwestie (select_prev - ta sama
 --- logika MC/NPC i skip_recorded co przy skoku w przod). Jednopoziomowe -
 --- brak stosu cofania, zgodnie z tym o co poproszono.
+local UNDO_NOTICE_SECONDS = 1.5
+
 local function handle_undo_shortcut(ctx, state)
   if not shortcuts_active(ctx) then return end
   local mods = reaper.ImGui_GetKeyMods(ctx)
@@ -1283,7 +1293,8 @@ local function handle_undo_shortcut(ctx, state)
   end
 
   if not state.last_take then
-    state.last_warning = "Brak ostatniego ujecia do cofniecia."
+    state.undo_notice = { text = "Brak ostatniego ujecia do cofniecia.",
+      until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
     return
   end
 
@@ -1299,7 +1310,8 @@ local function handle_undo_shortcut(ctx, state)
   vosan_state.refresh_recorded_status(state, regions.get_region_names_set())
   state.regions_dirty = true
   vosan_state.select_prev(state)
-  state.last_info = "Cofnieto ostatnie ujecie: " .. take.region_name
+  state.undo_notice = { text = "Cofnieto ostatnie ujecie: " .. take.region_name,
+    until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
 end
 
 function M.draw_contents(ctx, state)
