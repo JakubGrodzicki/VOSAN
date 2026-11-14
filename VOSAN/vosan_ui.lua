@@ -535,7 +535,7 @@ local function draw_now_recording_panel(ctx, state, dl)
   -- Skroty dzialaja tylko z fokusem na tym oknie (patrz shortcuts_active) -
   -- aktor sam by ich nie zgadl, wiec przypominamy o nich tu, gdzie i tak
   -- patrzy w trakcie nagrywania.
-  local hint = "Ctrl+R: nagraj  |  Spacja: stop  |  Ctrl+Z: cofnij ostatnie ujecie"
+  local hint = "Ctrl+R: nagraj  |  Spacja: stop  |  Ctrl+C: kopiuj kwestie  |  Ctrl+Z: cofnij ostatnie ujecie"
   if state.last_take then
     hint = hint .. " (ostatnie: " .. state.last_take.region_name .. ")"
   end
@@ -1314,9 +1314,33 @@ local function handle_undo_shortcut(ctx, state)
     until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
 end
 
+--- Ctrl+C kopiuje do schowka tresc aktualnie wybranej kwestii (ta z duzej
+--- czcionki w panelu "TERAZ NAGRYWASZ"). Kopiujemy surowe row.text, nie
+--- zastepczy napis "(brak tresci)". Podczas edycji pola tekstowego
+--- shortcuts_active zwraca false, wiec Ctrl+C w szukajce dziala systemowo.
+local function handle_copy_shortcut(ctx, state)
+  if not shortcuts_active(ctx) then return end
+  if reaper.ImGui_GetKeyMods(ctx) ~= reaper.ImGui_Mod_Ctrl()
+    or not reaper.ImGui_IsKeyPressed(ctx, reaper.ImGui_Key_C(), false) then
+    return
+  end
+
+  local row = state.selected and state.rows[state.selected]
+  local text
+  if row and row.text ~= "" then
+    text = "Skopiowano kwestie do schowka."
+    pcall(reaper.ImGui_SetClipboardText, ctx, row.text)
+  else
+    text = "Brak tresci do skopiowania."
+  end
+  state.undo_notice = { text = text,
+    until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
+end
+
 function M.draw_contents(ctx, state)
   handle_transport_shortcuts(ctx)
   handle_undo_shortcut(ctx, state)
+  handle_copy_shortcut(ctx, state)
 
   refresh_regions_if_needed(state)
 

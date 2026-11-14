@@ -113,6 +113,8 @@ VOSAN nie wymaga innych zewnętrznych bibliotek. Parser CSV, parser XLSX oraz ob
 6. Zakończ nagrywanie w programie REAPER (przycisk Stop lub Spacja).
 7. Skrypt VOSAN automatycznie wykryje koniec nagrania, utworzy region i nada mu nazwę wybranej kwestii.
 
+Skrót `Ctrl+C` w oknie VOSAN kopiuje do schowka treść kwestii z panelu „Teraz nagrywasz”. Skrót działa, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane.
+
 ### Funkcje automatyzacji
 
 - **Auto-przejście:** Jeśli opcja „Auto-przejście do następnej kwestii po nagraniu” jest zaznaczona (ustawienie domyślne), VOSAN automatycznie zaznaczy kolejną kwestię z listy.
