@@ -79,15 +79,38 @@ Aplikacja wymaga wtyczki ReaPack do instalacji i obsługi biblioteki ReaImGui.
 
 > **Uwaga:** Ten krok jest obowiązkowy. Jeśli ta opcja jest włączona, REAPER wyświetli okno po każdym nagraniu. Okno blokuje skrypt VOSAN i uniemożliwia automatyczne tworzenie regionu.
 
-### Krok 6: Ustaw tryb HiDPI dla interfejsu (Krok obowiązkowy)
-Prawidłowe wyświetlanie okna ReaImGui wymaga włączenia odpowiedniego trybu HiDPI.
+### Krok 6: Tryb HiDPI (tylko gdy okno VOSAN się nie otwiera)
+VOSAN działa w trybie HiDPI `Multimonitor aware (recommended)` oraz w trybie `Multimonitor aware v2 (experimental)`. Zwykle nie musisz nic zmieniać.
+
+Wykonaj ten krok, gdy okno VOSAN się nie otwiera albo REAPER pokazuje błąd `Unsupported HiDPI mode`. Komunikat błędu wymienia tylko tryb v2. Tryb `Multimonitor aware (recommended)` też działa.
+
+**A. Sprawdź tryb HiDPI w programie REAPER**
+
 1. Otwórz okno preferencji: `Options` → `Preferences...` (skrót `Ctrl+P` lub `Cmd+,`).
 2. Przejdź do zakładki `General`.
-3. Kliknij przycisk `Advanced UI/system settings...`.
-4. Ustaw pole `HiDPI mode` na `Multimonitor aware v2 (experimental)`.
+3. Kliknij przycisk `Advanced UI/system tweaks...`.
+4. Ustaw pole `HiDPI mode` na `Multimonitor aware (recommended)`.
 5. Kliknij `OK` w oknie ustawień zaawansowanych.
 6. Kliknij `Apply`, a następnie `OK` w oknie preferencji.
 7. Zrestartuj program REAPER.
+
+**B. Sprawdź ustawienie zgodności w systemie Windows**
+
+Nadpisanie skalowania DPI dla pliku `reaper.exe` może blokować okno VOSAN.
+
+1. Zamknij program REAPER.
+2. Kliknij prawym przyciskiem myszy plik `reaper.exe` i wybierz `Właściwości`. Domyślny folder programu to `C:\Program Files\REAPER (x64)`.
+3. Przejdź do zakładki `Zgodność`.
+4. Kliknij przycisk `Zmień ustawienia wysokiej rozdzielczości DPI`.
+5. Odznacz opcję `Zastąp zachowanie skalowania przy wysokiej rozdzielczości DPI`.
+6. Kliknij `OK` w obu oknach.
+7. Uruchom program REAPER.
+
+**C. Ostateczność: tryb v2**
+
+> **Uwaga:** W trybie `Multimonitor aware v2 (experimental)` okna wtyczek audio mogą się źle skalować.
+
+Jeśli części A i B nie pomogły, powtórz część A i ustaw pole `HiDPI mode` na `Multimonitor aware v2 (experimental)`.
 
 ### Aktualizacja skryptu do nowszej wersji
 

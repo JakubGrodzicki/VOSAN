@@ -88,9 +88,12 @@ local function loop()
         "tego samego bledu w kolko.\n\n" ..
         "Ostatni blad:\n" .. tostring(result) .. "\n\n" ..
         "Najczestsza przyczyna: niezgodnosc silnika graficznego ReaImGui z\n" ..
-        "ustawieniami HiDPI. Sprobuj:\n" ..
-        "  - Preferences > General > Advanced UI/system settings >\n" ..
-        "    ustaw tryb HiDPI na \"Multimonitor aware v2\",\n" ..
+        "ustawieniami HiDPI. Sprobuj po kolei:\n" ..
+        "  - Preferences > General > Advanced UI/system tweaks >\n" ..
+        "    ustaw tryb HiDPI na \"Multimonitor aware (recommended)\",\n" ..
+        "  - wylacz nadpisanie skalowania DPI we wlasciwosciach pliku\n" ..
+        "    reaper.exe w systemie Windows (zakladka Zgodnosc),\n" ..
+        "  - jesli to nie pomoze: tryb HiDPI \"Multimonitor aware v2\",\n" ..
         "  - albo Preferences > Plug-ins > ReaImGui > wybierz inny renderer.\n" ..
         "Po zmianie ustawien zrestartuj REAPER i uruchom VOSAN ponownie.",
         "VOSAN - okno zatrzymane", 0)
