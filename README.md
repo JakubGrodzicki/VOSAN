@@ -140,6 +140,25 @@ Skrót `Ctrl+C` w oknie VOSAN kopiuje do schowka treść kwestii z panelu „Ter
 
 Skrót `Ctrl+S` w oknie VOSAN zapisuje projekt REAPERa. Skrót działa, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane. Podczas nagrywania VOSAN nie zapisuje projektu i pokazuje komunikat.
 
+### Okno dla aktora (kabina)
+
+Okno dla aktora pokazuje tylko kwestię do nagrania, dużą czcionką. Użyj go, gdy aktor czyta kwestie w kabinie na osobnym monitorze.
+
+1. W panelu „Teraz nagrywasz” kliknij przycisk „Okno dla aktora” (prawy dolny róg panelu, obok skrótów klawiszowych). Otworzy się drugie okno.
+2. Przeciągnij to okno na monitor w kabinie i ustaw jego rozmiar.
+3. Kliknij okno VOSAN. Skróty klawiszowe działają tylko wtedy, gdy okno VOSAN ma fokus.
+
+Okno dla aktora pokazuje:
+
+- treść wybranej kwestii. Rozmiar czcionki dopasowuje się do rozmiaru okna.
+- nazwę postaci (lewy górny róg).
+- postęp nagrywania (prawy górny róg): zielony pasek, liczbę nagranych kwestii i procent.
+- cienką czerwoną ramkę i napis „REC” na środku górnego paska, gdy REAPER nagrywa.
+
+Treść zmienia się razem z wyborem w VOSAN: po kliknięciu wiersza, po auto-przejściu, po `Ctrl+Z` i `Ctrl+W`. Panel „Teraz nagrywasz” w oknie VOSAN zostaje bez zmian.
+
+Aby zamknąć okno dla aktora, kliknij „Zamknij okno aktora” albo krzyżyk okna. VOSAN pamięta, czy okno było otwarte. Przy następnym uruchomieniu otworzy je w tym samym miejscu.
+
 ### Cofanie kwestii i przypisanie itemu
 
 Oba skróty działają, gdy okno VOSAN ma fokus i żadne pole tekstowe nie jest edytowane.

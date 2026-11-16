@@ -29,6 +29,9 @@ local take = require("vosan_take")
 local ui = require("vosan_ui")
 
 local state = vosan_state.new()
+-- Okno dla aktora otwiera sie samo, jesli bylo otwarte przy ostatnim
+-- zamknieciu VOSAN (patrz vosan_prompter / vosan_ui).
+state.prompter_open = (reaper.GetExtState("VOSAN", "prompter_open") == "1")
 
 do
   local _, last_file = reaper.GetProjExtState(0, "VOSAN", "last_file")

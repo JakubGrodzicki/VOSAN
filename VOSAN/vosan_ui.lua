@@ -32,6 +32,7 @@ local xlsx = require("vosan_xlsx")
 local regions = require("vosan_regions")
 local scroll = require("vosan_scroll")
 local take = require("vosan_take")
+local prompter = require("vosan_prompter")
 
 local M = {}
 
@@ -77,6 +78,9 @@ local REGION_REFRESH_INTERVAL = 1.0 -- sekundy
 -- pogrubienia/powiekszenia - nigdy nie przerywa dzialania calego skryptu.
 local CUE_FONT_SIZE = 26
 local push_big_font = nil
+-- Uchwyt czcionki v0.10 (rozmiar podawany przy PushFont). Okno suflera
+-- (vosan_prompter) dobiera z nim rozmiar do okna. nil = starsze API.
+local big_font_v10 = nil
 
 function M.init_fonts(ctx)
   local font_v10 = nil
@@ -86,6 +90,7 @@ function M.init_fonts(ctx)
   end)
   if ok_v10 and font_v10 then
     push_big_font = function(c) reaper.ImGui_PushFont(c, font_v10, CUE_FONT_SIZE) end
+    big_font_v10 = font_v10
     return
   end
 
@@ -462,6 +467,30 @@ end
 
 -- === Panel "Teraz nagrywasz" ==============================================
 
+local function set_prompter_open(state, open)
+  state.prompter_open = open
+  reaper.SetExtState("VOSAN", "prompter_open", open and "1" or "0", true)
+end
+
+--- Przycisk okna dla aktora w prawym dolnym rogu panelu, w linii skrotow.
+--- Stoi NA KONCU tej linii, wiec gdy brakuje miejsca, same_line_right
+--- przenosi go do nowej linii zamiast ucinac podpowiedz. Szerokosc jest stala
+--- (dluzszy z dwoch napisow), zeby przycisk nie skakal po przelaczeniu.
+local LBL_PROMPTER_OPEN  = "Okno dla aktora"
+local LBL_PROMPTER_CLOSE = "Zamknij okno aktora"
+
+local function draw_prompter_button(ctx, state, row_x, full_w)
+  local w = 190
+  local ok, tw = pcall(reaper.ImGui_CalcTextSize, ctx, LBL_PROMPTER_CLOSE)
+  if ok and tw then w = tw + 16 end -- 2 x FramePadding.x z push_theme_vars
+  same_line_right(ctx, row_x, full_w, w)
+  local caption = (state.prompter_open and LBL_PROMPTER_CLOSE or LBL_PROMPTER_OPEN)
+    .. "##prompter_btn"
+  if reaper.ImGui_Button(ctx, caption, w, 0) then
+    set_prompter_open(state, not state.prompter_open)
+  end
+end
+
 local function draw_now_recording_panel(ctx, state, dl)
   local row = state.selected and state.rows[state.selected]
 
@@ -542,12 +571,17 @@ local function draw_now_recording_panel(ctx, state, dl)
   -- Krotki komunikat po skrocie zastepuje te sama linie na ok. 1,5 s - dzieki
   -- temu nie powstaje nowy blok, ktory przesuwalby tresc kwestii w dol.
   local notice = state.undo_notice
+  local row_x = reaper.ImGui_GetCursorPosX(ctx)
+  -- Przycisk w tej linii jest wyzszy niz tekst - wyrownanie do ramki trzyma
+  -- podpowiedz na srodku linii.
+  pcall(reaper.ImGui_AlignTextToFramePadding, ctx)
   if notice and reaper.time_precise() < notice.until_t then
     colored_text(ctx, COLOR_TARGET, notice.text)
   else
     state.undo_notice = nil
     colored_text(ctx, COLOR_DIM, hint)
   end
+  draw_prompter_button(ctx, state, row_x, b.w - 30)
 
   if wrap_ok then
     pcall(reaper.ImGui_PopTextWrapPos, ctx)
@@ -870,19 +904,6 @@ local function collect_character_regions(state)
   return names, count
 end
 
---- Nazwa folderu renderu zrobiona z wartosci kolumny "plik zrodlowy". Wartosci
---- to nazwy plikow (np. "Adam.d.json", "Adam.json"), a folder z kropka i
---- rozszerzeniem w nazwie jest w systemie mylacy - wiec obcinamy wszystko od
---- PIERWSZEJ kropki. Gdy po obcieciu nic nie zostaje (nazwa zaczyna sie od
---- kropki), zostawiamy oryginal, zeby render nie trafil do samego "Nagrania".
---- Zmiana dotyczy TYLKO sciezki renderu - nazwy postaci, filtry i regiony dalej
---- uzywaja pelnej wartosci z arkusza.
-local function character_folder_name(character)
-  local base = tostring(character or ""):match("^([^.]*)")
-  if base == nil or base == "" then return character end
-  return base
-end
-
 --- Ustawia parametry renderu projektu pod kwestie wybranej postaci i otwiera
 --- okno renderu. Aktorowi zostaje wtedy tylko klikniecie "Render N files...".
 local function prepare_character_render(state)
@@ -913,7 +934,9 @@ local function prepare_character_render(state)
     reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", RENDER_BOUNDS_ALL_REGIONS, true)
   end
 
-  local folder = character_folder_name(state.current_character)
+  -- Folder bez rozszerzenia pliku z kolumny "plik zrodlowy" - patrz
+  -- vosan_state.character_base_name.
+  local folder = vosan_state.character_base_name(state.current_character)
   local path
   if reaper.GetOS():match("^Win") then
     path = os.getenv("USERPROFILE") .. "\\Desktop\\Nagrania\\" .. folder
@@ -1355,8 +1378,6 @@ function M.draw_contents(ctx, state)
   handle_copy_shortcut(ctx, state)
   handle_save_shortcut(ctx, state)
 
-  refresh_regions_if_needed(state)
-
   local dl = get_draw_list(ctx)
 
   draw_file_controls(ctx, state)
@@ -1381,7 +1402,35 @@ end
 --- to okno), a odpowiadajace mu Pop - po End, bezwarunkowo. Liczby pushy sa
 --- liczone, bo czesc stalych Col_*/StyleVar_* moze nie istniec w danej wersji
 --- ReaImGui.
+-- Kolory okna dla aktora. Tlo okna bierze z push_theme_colors (BG_WINDOW).
+local PROMPTER_COLORS = {
+  cue = TXT_CUE,
+  speaker = TXT_REGION,
+  counter = TXT_SECOND,
+  main = TXT_MAIN,
+  done = COLOR_RECORDED,
+  rec = COLOR_WARNING,
+}
+
+--- Okno dla aktora - osobny pcall, zeby jego blad nie zatrzymywal okna
+--- glownego. Blad trafia do konsoli REAPERa.
+local function prompter_frame(ctx, state)
+  if not state.prompter_open then return end
+  local ok, err = pcall(prompter.frame, ctx, state, {
+    font = big_font_v10,
+    push_big_font = push_big_font,
+    colors = PROMPTER_COLORS,
+  })
+  if not ok then
+    reaper.ShowConsoleMsg("VOSAN blad (okno dla aktora): " .. tostring(err) .. "\n")
+  end
+end
+
 function M.frame(ctx, state)
+  -- Odswiezenie statusu regionow stoi PRZED Begin: licznik w oknie dla aktora
+  -- ma byc swiezy takze wtedy, gdy okno glowne jest niewidoczne.
+  refresh_regions_if_needed(state)
+
   local n_vars = push_theme_vars(ctx)
   local n_cols = push_theme_colors(ctx)
 
@@ -1403,6 +1452,9 @@ function M.frame(ctx, state)
   if began then
     pcall(reaper.ImGui_End, ctx)
   end
+
+  -- Po End okna glownego, ale w tych samych pushach stylu.
+  prompter_frame(ctx, state)
 
   if n_cols > 0 then
     pcall(reaper.ImGui_PopStyleColor, ctx, n_cols)

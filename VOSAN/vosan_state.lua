@@ -22,6 +22,17 @@ function M.sanitize_name(name)
   return name
 end
 
+--- Nazwa postaci bez rozszerzenia pliku. Wartosci kolumny "plik zrodlowy" to
+--- nazwy plikow (np. "Adam.d.json", "Adam.json"), wiec obcinamy wszystko od
+--- PIERWSZEJ kropki. Gdy po obcieciu nic nie zostaje (nazwa zaczyna sie od
+--- kropki), zwracamy oryginal. Uzywane przy folderze renderu i w oknie suflera
+--- - filtry i regiony dalej uzywaja pelnej wartosci z arkusza.
+function M.character_base_name(character)
+  local base = tostring(character or ""):match("^([^.]*)")
+  if base == nil or base == "" then return character end
+  return base
+end
+
 local function trim(s)
   return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
 end
@@ -68,6 +79,7 @@ function M.new()
     _last_region_refresh = 0,
     recorder_pending = false, -- true, gdy watcher czeka na item po Stop (ustawia VOSAN.lua; blokuje Ctrl+W)
     _scroll_anchor = nil,     -- ostatni wybor doprowadzony do widoku tabeli (patrz vosan_scroll)
+    prompter_open = false,    -- okno suflera dla aktora (vosan_prompter); stan zapisany w ExtState
   }
 end
 
