@@ -33,6 +33,8 @@ local regions = require("vosan_regions")
 local scroll = require("vosan_scroll")
 local take = require("vosan_take")
 local prompter = require("vosan_prompter")
+local i18n = require("vosan_i18n")
+local T = i18n.T
 
 local M = {}
 
@@ -319,11 +321,11 @@ function M.load_file(state, path)
   elseif ext == "xlsx" then
     raw_rows, err = xlsx.parse(path)
   else
-    err = "Nieobslugiwane rozszerzenie pliku: ." .. ext .. " (obslugiwane: .csv, .xlsx)"
+    err = T("load.bad_ext", ext)
   end
 
   if not raw_rows then
-    state.load_error = err or "Nie udalo sie wczytac pliku."
+    state.load_error = err or T("load.failed")
     return
   end
 
@@ -358,8 +360,8 @@ local function draw_file_controls(ctx, state)
   local row_x = reaper.ImGui_GetCursorPosX(ctx)
   local full_w = reaper.ImGui_GetContentRegionAvail(ctx) or 0
 
-  if reaper.ImGui_Button(ctx, "Wczytaj plik (CSV / XLSX)...") then
-    local ok, path = reaper.GetUserFileNameForRead(downloads_dir(), "Wybierz plik ze skryptem dubbingowym", "")
+  if reaper.ImGui_Button(ctx, T("file.load_btn") .. "###load_file") then
+    local ok, path = reaper.GetUserFileNameForRead(downloads_dir(), T("file.dialog_title"), "")
     if ok then
       M.load_file(state, path)
     end
@@ -374,7 +376,7 @@ local function draw_file_controls(ctx, state)
       colored_label(ctx, COLOR_CONTEXT, dir)
     end
   else
-    colored_label(ctx, COLOR_CONTEXT, "Nie wczytano pliku")
+    colored_label(ctx, COLOR_CONTEXT, T("file.none"))
   end
 
   -- Licznik pokazuje AKTUALNY ZAKRES (wybrana postac + MC/NPC), a nie caly
@@ -394,7 +396,7 @@ local function draw_file_controls(ctx, state)
     pcall(reaper.ImGui_AlignTextToFramePadding, ctx)
     local ok_h, bar_h = pcall(reaper.ImGui_GetFrameHeight, ctx)
     if not ok_h or not bar_h then bar_h = 20 end
-    colored_label(ctx, TXT_SECOND, "Nagrano")
+    colored_label(ctx, TXT_SECOND, T("file.recorded"))
     reaper.ImGui_SameLine(ctx)
     local shown = pcall(reaper.ImGui_ProgressBar, ctx, done / total, 190, bar_h, "")
     if shown then
@@ -411,12 +413,12 @@ local function draw_file_controls(ctx, state)
     -- 12 wierszach na liscie wyglada jak blad licznika.
     if narrowed then
       reaper.ImGui_SameLine(ctx, 0, 8)
-      colored_label(ctx, COLOR_CONTEXT, "(z " .. tostring(file_total) .. " w pliku)")
+      colored_label(ctx, COLOR_CONTEXT, T("file.of_total", file_total))
     end
   end
 
   if not state.loaded_file and state.last_file_suggestion then
-    if reaper.ImGui_Button(ctx, "Wczytaj ostatnio uzywany plik z tego projektu") then
+    if reaper.ImGui_Button(ctx, T("file.load_last_btn") .. "###load_last_file") then
       M.load_file(state, state.last_file_suggestion)
     end
     reaper.ImGui_SameLine(ctx)
@@ -445,22 +447,20 @@ end
 
 local function draw_messages(ctx, state, dl)
   if state.load_error then
-    draw_message(ctx, dl, COLOR_WARNING, "Blad wczytywania: " .. state.load_error)
+    draw_message(ctx, dl, COLOR_WARNING, T("msg.load_error", state.load_error))
   end
 
   if state.duplicates and #state.duplicates > 0 then
-    draw_message(ctx, dl, COLOR_DUPWARN, string.format(
-      "Uwaga: %d powtarzajacych sie nazw skryptow w pliku (retake zastapi region, wiec kolejne wystapienia nadpisza poprzednie).",
-      #state.duplicates))
+    draw_message(ctx, dl, COLOR_DUPWARN, T("msg.duplicates", #state.duplicates))
   end
 
   if state.last_warning then
-    draw_message(ctx, dl, COLOR_WARNING, state.last_warning, "OK, rozumiem##dismiss_warning",
+    draw_message(ctx, dl, COLOR_WARNING, state.last_warning, T("msg.ok_got_it") .. "###dismiss_warning",
       function() state.last_warning = nil end)
   end
 
   if state.last_info then
-    draw_message(ctx, dl, COLOR_TARGET, state.last_info, "OK##dismiss_info",
+    draw_message(ctx, dl, COLOR_TARGET, state.last_info, T("msg.ok") .. "###dismiss_info",
       function() state.last_info = nil end)
   end
 end
@@ -476,16 +476,18 @@ end
 --- Stoi NA KONCU tej linii, wiec gdy brakuje miejsca, same_line_right
 --- przenosi go do nowej linii zamiast ucinac podpowiedz. Szerokosc jest stala
 --- (dluzszy z dwoch napisow), zeby przycisk nie skakal po przelaczeniu.
-local LBL_PROMPTER_OPEN  = "Okno dla aktora"
-local LBL_PROMPTER_CLOSE = "Zamknij okno aktora"
-
+--- Napisy sa czytane w kazdej klatce, bo jezyk mozna zmienic w trakcie pracy.
 local function draw_prompter_button(ctx, state, row_x, full_w)
+  local lbl_open, lbl_close = T("now.prompter_open"), T("now.prompter_close")
   local w = 190
-  local ok, tw = pcall(reaper.ImGui_CalcTextSize, ctx, LBL_PROMPTER_CLOSE)
-  if ok and tw then w = tw + 16 end -- 2 x FramePadding.x z push_theme_vars
+  local ok_o, tw_o = pcall(reaper.ImGui_CalcTextSize, ctx, lbl_open)
+  local ok_c, tw_c = pcall(reaper.ImGui_CalcTextSize, ctx, lbl_close)
+  if ok_o and ok_c and tw_o and tw_c then
+    w = math.max(tw_o, tw_c) + 16 -- 2 x FramePadding.x z push_theme_vars
+  end
   same_line_right(ctx, row_x, full_w, w)
-  local caption = (state.prompter_open and LBL_PROMPTER_CLOSE or LBL_PROMPTER_OPEN)
-    .. "##prompter_btn"
+  local caption = (state.prompter_open and lbl_close or lbl_open)
+    .. "###prompter_btn"
   if reaper.ImGui_Button(ctx, caption, w, 0) then
     set_prompter_open(state, not state.prompter_open)
   end
@@ -504,15 +506,15 @@ local function draw_now_recording_panel(ctx, state, dl)
     reaper.ImGui_GetCursorPosX(ctx) + math.max(b.w - 30, 80))
 
   if row then
-    colored_label(ctx, COLOR_SELECTED, "TERAZ NAGRYWASZ")
+    colored_label(ctx, COLOR_SELECTED, T("now.title"))
 
     -- Kiedy wiersz jest wybrany, jego kolor w tabeli to pomaranczowy, wiec
     -- informacja "czy ta kwestia jest juz nagrana" znikala. Tutaj wraca.
     reaper.ImGui_SameLine(ctx, 0, 14)
     if row.recorded then
-      colored_label(ctx, COLOR_RECORDED, "[ JUZ NAGRANA - ponowne nagranie zastapi region ]")
+      colored_label(ctx, COLOR_RECORDED, T("now.already_recorded"))
     else
-      colored_label(ctx, COLOR_TARGET, "[ DO NAGRANIA ]")
+      colored_label(ctx, COLOR_TARGET, T("now.to_record"))
     end
 
     -- Panel zajmuje cala szerokosc okna, wiec wiekszosc kwestii miesci sie w
@@ -520,7 +522,7 @@ local function draw_now_recording_panel(ctx, state, dl)
     -- sie i rosl przy kazdym auto-przejsciu, a razem z nim skakalaby cala
     -- tabela ponizej - i to w trakcie nagrywania, kiedy aktor na nia patrzy.
     local _, y_before = reaper.ImGui_GetCursorScreenPos(ctx)
-    draw_bold_big(ctx, TXT_CUE, row.text ~= "" and row.text or "(brak tresci)")
+    draw_bold_big(ctx, TXT_CUE, row.text ~= "" and row.text or T("now.no_text"))
     local _, y_after = reaper.ImGui_GetCursorScreenPos(ctx)
 
     local line_h = cue_line_height(ctx)
@@ -531,10 +533,10 @@ local function draw_now_recording_panel(ctx, state, dl)
       end
     end
 
-    colored_label(ctx, TXT_SECOND, "Region:")
+    colored_label(ctx, TXT_SECOND, T("now.region"))
     reaper.ImGui_SameLine(ctx, 0, 6)
     colored_label(ctx, TXT_REGION,
-      row.script_name_safe ~= "" and row.script_name_safe or "(BRAK NAZWY!)")
+      row.script_name_safe ~= "" and row.script_name_safe or T("now.no_name"))
 
     local first_extra = true
     for i, label in ipairs(state.extra_labels or {}) do
@@ -555,19 +557,17 @@ local function draw_now_recording_panel(ctx, state, dl)
 
     if state.mc_column_index and not vosan_state.row_matches_target(state, row) then
       colored_text(ctx, COLOR_DUPWARN,
-        "Uwaga: ta kwestia nalezy do drugiej postaci w arkuszu (kontekst rozmowy), nie do aktualnie nagrywanej.")
+        T("now.other_character"))
     end
   else
-    colored_label(ctx, COLOR_SELECTED, "TERAZ NAGRYWASZ")
-    colored_text(ctx, COLOR_DIM, "Brak wybranej kwestii - kliknij wiersz w tabeli ponizej.")
+    colored_label(ctx, COLOR_SELECTED, T("now.title"))
+    colored_text(ctx, COLOR_DIM, T("now.nothing_selected"))
   end
 
   -- Skroty dzialaja tylko z fokusem na tym oknie (patrz shortcuts_active) -
   -- aktor sam by ich nie zgadl, wiec przypominamy o nich tu, gdzie i tak
   -- patrzy w trakcie nagrywania.
-  local hint = "Ctrl+R: nagraj  |  Spacja: stop  |  Ctrl+C: kopiuj kwestie  |  "
-    .. "Ctrl+Z: cofnij kwestie (usun region)  |  Ctrl+W: przypisz zaznaczony item  |  "
-    .. "Ctrl+S: zapisz projekt"
+  local hint = T("now.hint")
   -- Krotki komunikat po skrocie zastepuje te sama linie na ok. 1,5 s - dzieki
   -- temu nie powstaje nowy blok, ktory przesuwalby tresc kwestii w dol.
   local notice = state.undo_notice
@@ -605,7 +605,7 @@ local function draw_mc_switch(ctx, state)
     if l and l ~= "" then mc_label = l end
   end
 
-  colored_label(ctx, TXT_SECOND, "Nagrywam:")
+  colored_label(ctx, TXT_SECOND, T("set.recording"))
   reaper.ImGui_SameLine(ctx)
 
   local function segment(caption, is_active, value)
@@ -638,10 +638,15 @@ end
 
 -- Etykiety dwoch checkboxow grupy "po nagraniu" sa potrzebne DWA razy: raz do
 -- zmierzenia, czy zmieszcza sie obok siebie, raz do narysowania. Rozjechanie
--- sie tych dwoch napisow dawaloby zla decyzje o ukladzie, wiec sa stalymi.
-local LBL_AUTO_ADVANCE  = "Auto-przejscie do nastepnej kwestii"
-local LBL_SKIP_RECORDED = "Pomijaj kwestie juz nagrane"
-local LBL_SKIP_HEADER   = "Pierwszy wiersz to naglowek"
+-- sie tych dwoch napisow dawaloby zla decyzje o ukladzie, wiec oba miejsca
+-- czytaja ten sam klucz tlumaczenia. Do rysowania dochodzi staly ID "###...",
+-- zeby zmiana jezyka nie zmieniala ID kontrolki.
+local LBL_AUTO_ADVANCE  = "set.auto_advance"
+local LBL_SKIP_RECORDED = "set.skip_recorded"
+local LBL_SKIP_HEADER   = "set.skip_header"
+
+-- Przelacznik jezyka: staly rozmiar combo (najdluzsza nazwa jezyka + strzalka).
+local LANG_COMBO_W = 100
 
 -- Odstepy doliczane do zmierzonego tekstu. To przyblizenia stylu ImGui
 -- (ItemInnerSpacing, FramePadding), a nie odczyty - decyzja ponizej dotyczy
@@ -675,13 +680,17 @@ end
 --- jej dwa pierwsze checkboxy zmieszcza sie w jednej linii. Zwraca nil, gdy
 --- czegokolwiek nie da sie zmierzyc.
 local function settings_side_groups_width(ctx, state)
-  local group2 = checkbox_width(ctx, LBL_SKIP_HEADER)
+  local group2 = checkbox_width(ctx, T(LBL_SKIP_HEADER))
   if not group2 then return nil end
+
+  local w_lang = text_width(ctx, T("set.language"))
+  if not w_lang then return nil end
+  if w_lang + ITEM_GAP + LANG_COMBO_W > group2 then group2 = w_lang + ITEM_GAP + LANG_COMBO_W end
 
   if state.mc_column_index then
     local mc_label = state.extra_labels and state.extra_labels[state.mc_column_index]
     if not mc_label or mc_label == "" then mc_label = "MC" end
-    local w_caption = text_width(ctx, "Nagrywam:")
+    local w_caption = text_width(ctx, T("set.recording"))
     local w_npc = text_width(ctx, "NPC")
     local w_mc = text_width(ctx, mc_label)
     if not (w_caption and w_npc and w_mc) then return nil end
@@ -693,7 +702,7 @@ local function settings_side_groups_width(ctx, state)
   local group3 = 0
   local labels = state.extra_labels or {}
   if #labels > 0 then
-    local w_caption = text_width(ctx, "Pokaz kolumny:")
+    local w_caption = text_width(ctx, T("set.show_columns"))
     if not w_caption then return nil end
     group3 = w_caption
     for _, label in ipairs(labels) do
@@ -720,6 +729,34 @@ end
 --- stoja obok siebie takze logicznie) i cala sekcja schodzi do dwoch linii.
 --- Przy waskim oknie zostaje uklad jeden pod drugim - lepiej trzy linie niz
 --- ucinanie napisow.
+--- Przelacznik jezyka interfejsu (grupa 2 ustawien). Zmiana dziala od
+--- nastepnej klatki i jest zapisana na stale (vosan_i18n.set_lang).
+local function draw_language_switch(ctx)
+  -- Napis stoi na poczatku linii, przed combo. Bez wyrownania do ramki tekst
+  -- siada wyzej niz srodek combo.
+  pcall(reaper.ImGui_AlignTextToFramePadding, ctx)
+  colored_label(ctx, TXT_SECOND, T("set.language"))
+  reaper.ImGui_SameLine(ctx)
+  local current = i18n.get_lang()
+  local preview = current
+  for _, lang in ipairs(i18n.LANGUAGES) do
+    if lang.code == current then preview = lang.name end
+  end
+  reaper.ImGui_SetNextItemWidth(ctx, LANG_COMBO_W)
+  if reaper.ImGui_BeginCombo(ctx, "##vosan_language", preview) then
+    for _, lang in ipairs(i18n.LANGUAGES) do
+      local is_selected = (lang.code == current)
+      if reaper.ImGui_Selectable(ctx, lang.name .. "##lang_" .. lang.code, is_selected) then
+        i18n.set_lang(lang.code)
+      end
+      if is_selected then
+        reaper.ImGui_SetItemDefaultFocus(ctx)
+      end
+    end
+    reaper.ImGui_EndCombo(ctx)
+  end
+end
+
 local function draw_settings_panel(ctx, state)
   -- Col_Header jest globalnie przestawiony na pomaranczowy akcent zaznaczenia
   -- wiersza w tabeli. Naglowek sekcji ma byc neutralny, wiec na czas jego
@@ -742,7 +779,7 @@ local function draw_settings_panel(ctx, state)
   if ok_flag and default_open then header_flags = default_open end
 
   local ok_header, open = pcall(reaper.ImGui_CollapsingHeader, ctx,
-    "USTAWIENIA SESJI##vosan_settings", nil, header_flags)
+    T("set.header") .. "###vosan_settings", nil, header_flags)
 
   if n_col > 0 then
     reaper.ImGui_PopStyleColor(ctx, n_col)
@@ -769,8 +806,8 @@ local function draw_settings_panel(ctx, state)
   -- bohatera pochodza z arkusza, wiec staly budzet procentowy bylby zgadywaniem),
   -- i dopiero reszte szerokosci porownujemy z para.
   local full_w = reaper.ImGui_GetContentRegionAvail(ctx) or 0
-  local w_advance = checkbox_width(ctx, LBL_AUTO_ADVANCE)
-  local w_skip = checkbox_width(ctx, LBL_SKIP_RECORDED)
+  local w_advance = checkbox_width(ctx, T(LBL_AUTO_ADVANCE))
+  local w_skip = checkbox_width(ctx, T(LBL_SKIP_RECORDED))
   local w_sides = settings_side_groups_width(ctx, state)
   local pair_after_record = (w_advance ~= nil) and (w_skip ~= nil) and (w_sides ~= nil)
     and (w_advance + PAIR_GAP + w_skip <= full_w - w_sides)
@@ -783,24 +820,24 @@ local function draw_settings_panel(ctx, state)
     -- --- Grupa 1: co sie dzieje po nagraniu ---------------------------------
     reaper.ImGui_TableNextColumn(ctx)
 
-    local ch1, v1 = reaper.ImGui_Checkbox(ctx, LBL_AUTO_ADVANCE, state.auto_advance)
+    local ch1, v1 = reaper.ImGui_Checkbox(ctx, T(LBL_AUTO_ADVANCE) .. "###auto_advance", state.auto_advance)
     if ch1 then state.auto_advance = v1 end
 
     -- Dogrywka przerwanej sesji: bez tego auto-przejscie zatrzymuje sie na
     -- kazdej kwestii nagranej poprzednim razem i aktor musi je przeklikiwac.
     -- Wiersze nagrane zostaja widoczne - powtorke robi sie recznym kliknieciem.
     if pair_after_record then reaper.ImGui_SameLine(ctx, 0, PAIR_GAP) end
-    local ch6, v6 = reaper.ImGui_Checkbox(ctx, LBL_SKIP_RECORDED, state.skip_recorded)
+    local ch6, v6 = reaper.ImGui_Checkbox(ctx, T(LBL_SKIP_RECORDED) .. "###skip_recorded", state.skip_recorded)
     if ch6 then state.skip_recorded = v6 end
 
-    local ch4, v4 = reaper.ImGui_Checkbox(ctx, "Przesun kursor po nagraniu", state.auto_move_cursor)
+    local ch4, v4 = reaper.ImGui_Checkbox(ctx, T("set.move_cursor") .. "###move_cursor", state.auto_move_cursor)
     if ch4 then state.auto_move_cursor = v4 end
 
     if state.auto_move_cursor then
       -- W tej samej linii co checkbox, ktorego dotyczy - osobny wiersz pod
       -- spodem kosztowal cala wysokosc sekcji, bo to najwyzsza z trzech grup.
       reaper.ImGui_SameLine(ctx, 0, 14)
-      colored_label(ctx, TXT_SECOND, "Odstep")
+      colored_label(ctx, TXT_SECOND, T("set.gap"))
       reaper.ImGui_SameLine(ctx)
       reaper.ImGui_SetNextItemWidth(ctx, 68)
       -- InputDouble/DragDouble sa w ReaImGui niepewne co do wersji (patrz
@@ -818,7 +855,7 @@ local function draw_settings_panel(ctx, state)
         end
       end
       reaper.ImGui_SameLine(ctx)
-      colored_label(ctx, TXT_SECOND, "sekundy")
+      colored_label(ctx, TXT_SECOND, T("set.seconds"))
     end
 
     -- --- Grupa 2: kogo nagrywamy --------------------------------------------
@@ -828,13 +865,15 @@ local function draw_settings_panel(ctx, state)
       draw_mc_switch(ctx, state)
     end
 
-    local ch2, v2 = reaper.ImGui_Checkbox(ctx, LBL_SKIP_HEADER, state.skip_header)
+    local ch2, v2 = reaper.ImGui_Checkbox(ctx, T(LBL_SKIP_HEADER) .. "###skip_header", state.skip_header)
     if ch2 then
       state.skip_header = v2
       if state.raw_rows then
         vosan_state.load_rows(state, state.raw_rows, state.skip_header)
       end
     end
+
+    draw_language_switch(ctx)
 
     -- --- Grupa 3: widocznosc kolumn -----------------------------------------
     -- Checkboxy widocznosci dla kolumn "srodkowych" (nazwa skryptu i tresc
@@ -844,7 +883,7 @@ local function draw_settings_panel(ctx, state)
 
     local labels = state.extra_labels or {}
     if #labels > 0 then
-      colored_label(ctx, TXT_SECOND, "Pokaz kolumny:")
+      colored_label(ctx, TXT_SECOND, T("set.show_columns"))
       for i, label in ipairs(labels) do
         reaper.ImGui_SameLine(ctx)
         local visible = not state.hidden_columns[label]
@@ -914,8 +953,7 @@ local function prepare_character_render(state)
   -- zostawia render przy pozostalych ustawieniach projektu.
   if count == 0 then
     state.last_info = nil
-    state.last_warning = "Postac '" .. state.current_character ..
-      "' nie ma jeszcze nagranych kwestii - nie ma czego renderowac."
+    state.last_warning = T("render.nothing", state.current_character)
     return
   end
 
@@ -937,11 +975,13 @@ local function prepare_character_render(state)
   -- Folder bez rozszerzenia pliku z kolumny "plik zrodlowy" - patrz
   -- vosan_state.character_base_name.
   local folder = vosan_state.character_base_name(state.current_character)
+  -- Nazwa folderu zalezy od jezyka interfejsu (pl: Nagrania, en: Recordings).
+  local rec_dir = T("render.folder")
   local path
   if reaper.GetOS():match("^Win") then
-    path = os.getenv("USERPROFILE") .. "\\Desktop\\Nagrania\\" .. folder
+    path = os.getenv("USERPROFILE") .. "\\Desktop\\" .. rec_dir .. "\\" .. folder
   else
-    path = os.getenv("HOME") .. "/Desktop/Nagrania/" .. folder
+    path = os.getenv("HOME") .. "/Desktop/" .. rec_dir .. "/" .. folder
   end
   reaper.GetSetProjectInfo_String(0, "RENDER_FILE", path, true)
   reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", "$region", true)
@@ -954,14 +994,9 @@ local function prepare_character_render(state)
   reaper.GetSetProjectInfo(0, "RENDER_ADDTOPROJ", 0, true) -- nie wciagaj gotowych plikow z powrotem do projektu
 
   state.last_warning = nil
-  state.last_info = string.format(
-    "Przygotowano render %d kwestii postaci '%s' do folderu:\n%s\n%s",
+  state.last_info = T("render.prepared",
     count, state.current_character, path,
-    used_selection
-      and "W oknie renderu: Source = Master mix, Bounds = Selected regions."
-      or ("Ta wersja REAPERa nie pozwala zaznaczyc regionow ze skryptu " ..
-          "(potrzebna 7.62 lub nowsza) - VOSAN uzyl Region Render Matrix. " ..
-          "W oknie renderu: Source = Region render matrix."))
+    used_selection and T("render.mode_selection") or T("render.mode_matrix"))
 
   reaper.Main_OnCommand(40015, 0) -- File: Render project...
 end
@@ -981,20 +1016,27 @@ local function draw_filter_controls(ctx, state, dl)
 
   local has_character = state.character_col_index
     and state.available_characters and #state.available_characters > 0
-  local has_render = has_character and state.current_character ~= "Wszystkie"
+  local has_render = has_character and state.current_character ~= vosan_state.ALL_CHARACTERS
 
   -- Pola nie moga dorosnac do legendy po prawej stronie - inaczej combo
   -- "Postac" konczy sie dopiero przy krawedzi okna i legenda spada do nowej
   -- linii. Budzet to szerokosc okna minus pas zarezerwowany na legende.
-  local LABELS_W = 130   -- "Szukaj:" + "Postac:" + odstepy miedzy elementami
-  local RENDER_W = 290   -- przycisk "Wyrenderuj nagrania tej postaci"
+  -- Szerokosci napisow sa mierzone, bo zaleza od jezyka. Gdy pomiar sie nie
+  -- uda (stara wersja ReaImGui), zostaja dawne stale dla polskich napisow.
+  local w_search = text_width(ctx, T("filter.search"))
+  local w_char = has_character and text_width(ctx, T("filter.character")) or 0
+  local w_render = text_width(ctx, T("render.btn"))
+  -- napisy "Szukaj:" + "Postac:" + odstepy miedzy elementami
+  local LABELS_W = (w_search and w_char) and (w_search + w_char + 3 * ITEM_GAP + 14) or 130
+  -- przycisk renderu + padding przycisku + odstep
+  local RENDER_W = w_render and (w_render + BUTTON_PAD + ITEM_GAP) or 290
   local LEGEND_BLOCK = 400
   local usable = math.max(full_w - LEGEND_BLOCK - 20, 240)
   local budget = usable - LABELS_W - (has_render and RENDER_W or 0)
   local search_w = clamp(budget * 0.45, 110, 320)
   local combo_w  = clamp(budget * 0.55, 130, 360)
 
-  colored_label(ctx, TXT_SECOND, "Szukaj:")
+  colored_label(ctx, TXT_SECOND, T("filter.search"))
   reaper.ImGui_SameLine(ctx)
   reaper.ImGui_SetNextItemWidth(ctx, search_w)
   local changed, new_val = reaper.ImGui_InputText(ctx, "##vosan_search", state.filter_text or "")
@@ -1005,13 +1047,15 @@ local function draw_filter_controls(ctx, state, dl)
 
   if has_character then
     reaper.ImGui_SameLine(ctx, 0, 14)
-    colored_label(ctx, TXT_SECOND, "Postac:")
+    colored_label(ctx, TXT_SECOND, T("filter.character"))
     reaper.ImGui_SameLine(ctx)
     reaper.ImGui_SetNextItemWidth(ctx, combo_w)
-    if reaper.ImGui_BeginCombo(ctx, "##vosan_character", state.current_character) then
-      for _, char_name in ipairs(state.available_characters) do
+    if reaper.ImGui_BeginCombo(ctx, "##vosan_character",
+        vosan_state.character_label(state.current_character)) then
+      for ci, char_name in ipairs(state.available_characters) do
         local is_selected = (state.current_character == char_name)
-        if reaper.ImGui_Selectable(ctx, char_name, is_selected) then
+        if reaper.ImGui_Selectable(ctx,
+            vosan_state.character_label(char_name) .. "###char" .. ci, is_selected) then
           state.current_character = char_name
           -- Zawezenie listy do pliku zrodlowego tej postaci - patrz
           -- vosan_state.refresh_filter. Kwestie drugiej strony rozmowy z tego
@@ -1036,7 +1080,7 @@ local function draw_filter_controls(ctx, state, dl)
       if pcall(reaper.ImGui_PushStyleColor, ctx, reaper.ImGui_Col_ButtonHovered(), BTN_PRIM_HOV) then
         pushed = pushed + 1
       end
-      local render_clicked = reaper.ImGui_Button(ctx, "Wyrenderuj nagrania tej postaci")
+      local render_clicked = reaper.ImGui_Button(ctx, T("render.btn") .. "###render_character")
       if pushed > 0 then
         reaper.ImGui_PopStyleColor(ctx, pushed)
       end
@@ -1053,12 +1097,12 @@ local function draw_filter_controls(ctx, state, dl)
     -- zamyka linie i legenda laduje w nastepnej - zawsze cos rysujemy, wiec
     -- tabela ponizej dostaje pelna szerokosc okna.
     same_line_right(ctx, row_x, full_w, LEGEND_BLOCK)
-    legend_item(ctx, dl, COLOR_SELECTED, "wybrana")
-    legend_item(ctx, dl, COLOR_RECORDED, "nagrana")
-    legend_item(ctx, dl, COLOR_TARGET, "do nagrania")
+    legend_item(ctx, dl, COLOR_SELECTED, T("legend.selected"))
+    legend_item(ctx, dl, COLOR_RECORDED, T("legend.recorded"))
+    legend_item(ctx, dl, COLOR_TARGET, T("legend.to_record"))
     status_dot(ctx, dl, COLOR_CONTEXT)
     reaper.ImGui_SameLine(ctx, 0, 5)
-    colored_label(ctx, TXT_SECOND, "kontekst")
+    colored_label(ctx, TXT_SECOND, T("legend.context"))
   end
 end
 
@@ -1066,7 +1110,7 @@ end
 
 local function draw_table(ctx, state, dl)
   if #state.rows == 0 then
-    colored_text(ctx, COLOR_DIM, "Wczytaj plik CSV lub XLSX, zeby zobaczyc liste kwestii.")
+    colored_text(ctx, COLOR_DIM, T("table.empty"))
     return
   end
 
@@ -1117,7 +1161,7 @@ local function draw_table(ctx, state, dl)
     reaper.ImGui_TableSetupColumn(ctx, "#", fixed, 36)
     -- 20 px = kropka (8) + poziomy CellPadding z obu stron (2 x 6).
     reaper.ImGui_TableSetupColumn(ctx, "##status", fixed, 20)
-    reaper.ImGui_TableSetupColumn(ctx, "Nazwa skryptu", 0, char_visible and W_NAME or (W_NAME + W_CHAR))
+    reaper.ImGui_TableSetupColumn(ctx, T("table.col_name"), 0, char_visible and W_NAME or (W_NAME + W_CHAR))
     for _, i in ipairs(visible_extras) do
       if i == state.character_col_index then
         reaper.ImGui_TableSetupColumn(ctx, extra_labels[i], 0, W_CHAR)
@@ -1128,7 +1172,7 @@ local function draw_table(ctx, state, dl)
         reaper.ImGui_TableSetupColumn(ctx, extra_labels[i], fixed, 190)
       end
     end
-    reaper.ImGui_TableSetupColumn(ctx, "Tresc kwestii", 0, W_TEXT)
+    reaper.ImGui_TableSetupColumn(ctx, T("table.col_text"), 0, W_TEXT)
     reaper.ImGui_TableSetupScrollFreeze(ctx, 0, 1)
     reaper.ImGui_TableHeadersRow(ctx)
 
@@ -1199,7 +1243,10 @@ local function draw_table(ctx, state, dl)
           reaper.ImGui_TableNextColumn(ctx)
           if color then reaper.ImGui_PushStyleColor(ctx, reaper.ImGui_Col_Text(), color) end
           -- etykieta jest skladana raz, przy wczytaniu pliku (vosan_state)
-          local clicked = reaper.ImGui_Selectable(ctx, row.ui_label, idx == state.selected, span_flag)
+          -- Wiersz bez nazwy skryptu nie ma gotowej etykiety (patrz load_rows):
+          -- napis zalezy od jezyka.
+          local label = row.ui_label or (T("table.no_name") .. "##vosanrow" .. row.n)
+          local clicked = reaper.ImGui_Selectable(ctx, label, idx == state.selected, span_flag)
           if color then reaper.ImGui_PopStyleColor(ctx) end
 
           -- SetScrollHereY liczy cel z OSTATNIO zlozonej linii, wiec musi stac
@@ -1349,10 +1396,10 @@ local function handle_copy_shortcut(ctx, state)
   local row = state.selected and state.rows[state.selected]
   local text
   if row and row.text ~= "" then
-    text = "Skopiowano kwestie do schowka."
+    text = T("key.copied")
     pcall(reaper.ImGui_SetClipboardText, ctx, row.text)
   else
-    text = "Brak tresci do skopiowania."
+    text = T("key.nothing_to_copy")
   end
   state.undo_notice = { text = text,
     until_t = reaper.time_precise() + UNDO_NOTICE_SECONDS }
@@ -1364,11 +1411,11 @@ end
 local function handle_save_shortcut(ctx, state)
   if not ctrl_key_pressed(ctx, reaper.ImGui_Key_S()) then return end
   if (reaper.GetPlayState() & 4) == 4 then
-    show_notice(state, false, "Zatrzymaj nagrywanie przed zapisem projektu.")
+    show_notice(state, false, T("key.save_while_rec"))
     return
   end
   reaper.Main_SaveProject(0, false)
-  show_notice(state, true, "Zapisano projekt.")
+  show_notice(state, true, T("key.saved"))
 end
 
 function M.draw_contents(ctx, state)
@@ -1422,7 +1469,7 @@ local function prompter_frame(ctx, state)
     colors = PROMPTER_COLORS,
   })
   if not ok then
-    reaper.ShowConsoleMsg("VOSAN blad (okno dla aktora): " .. tostring(err) .. "\n")
+    reaper.ShowConsoleMsg(T("boot.console.prompter", tostring(err)))
   end
 end
 

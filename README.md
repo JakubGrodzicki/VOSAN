@@ -1,5 +1,7 @@
 # VOSAN — Voice Over Script Auto Namer
 
+[English version](README.en.md)
+
 VOSAN to skrypt dla programu REAPER. Skrypt automatycznie nazywa nagrania dubbingowe. VOSAN tworzy nazwane regiony na osi czasu podczas nagrywania.
 
 Proces pracy:
@@ -35,6 +37,8 @@ Przykład pliku z czterema kolumnami:
 |---------------------|-----------------|-----|--------------------------------|
 | DIA_Straznik_01_01  | Straznik.json   | Nie | Stój! Kto tam idzie?           |
 | DIA_Bohater_03_01   | Bohater.json    | Tak | Coś tu nie gra, muszę uważać.  |
+
+Kolumnę postaci VOSAN rozpoznaje po nagłówku (wielkość liter nie ma znaczenia): `plik źródłowy`, `plik zrodlowy`, `postać`, `postac`, `character`, `source file`, `speaker`, `postava`. Jeśli żaden nagłówek nie pasuje, kolumną postaci jest druga kolumna. Kolumna `MC` oznacza głównego bohatera wartościami `Tak`, `Yes`, `True`, `1` lub `Ano` (wielkość liter i spacje nie mają znaczenia). Każda inna wartość oznacza NPC.
 
 Pierwszy wiersz pliku może zawierać nagłówki kolumn. Jeśli plik posiada nagłówek, zaznacz opcję „Pierwszy wiersz to nagłówek” w oknie VOSAN. Nazwy kolumn pojawią się jako etykiety w tabeli oraz w panelu „Teraz nagrywasz”.
 
@@ -126,6 +130,16 @@ VOSAN nie wymaga innych zewnętrznych bibliotek. Parser CSV, parser XLSX oraz ob
 
 ## Użycie
 
+### Język interfejsu
+
+VOSAN ma interfejs polski i angielski. Domyślny język to polski. Aby zmienić język:
+
+1. Rozwiń sekcję „USTAWIENIA SESJI”.
+2. Znajdź pole „Jezyk / Language:”.
+3. Wybierz język z listy.
+
+Zmiana działa od razu. VOSAN zapamiętuje wybór dla wszystkich projektów. Język ustala też nazwę folderu renderu (`Nagrania` / `Recordings`) i przedrostek regionu bez kwestii (`NIEPRZYPISANE_` / `UNASSIGNED_`).
+
 ### Podstawowa obsługa nagrywania
 
 1. Uruchom akcję `Script: VOSAN.lua` z listy akcji. Otworzy się okno skryptu VOSAN.
@@ -211,7 +225,7 @@ Skrypt VOSAN automatycznie wykrywa tryb wielu postaci, jeśli plik zawiera kolum
 - Możesz zawęzić listę i widok do konkretnej postaci. Wybierz postać z rozwijanej listy **Postać (Plik źródłowy)**.
 - VOSAN podświetli kwestie tej postaci na niebiesko. Kwestie innych postaci pozostaną szare. Służą one jako kontekst.
 
-Dodatkowo, jeśli plik zawiera kolumnę `MC` (wartości `Tak` lub `Nie`), skrypt zapyta Cię „Czy nagrywamy głównego bohatera (MC)?”.
+Dodatkowo, jeśli plik zawiera kolumnę `MC` (wartości `Tak` lub `Nie`, patrz „Format pliku wejściowego”), skrypt zapyta Cię „Czy nagrywamy głównego bohatera (MC)?”.
 - Opcje te nie wykluczają się. Możesz filtrować po nazwie pliku źródłowego (postaci) i dodatkowo zdecydować, czy jesteś MC, czy NPC.
 
 ### Ukrywanie kolumn

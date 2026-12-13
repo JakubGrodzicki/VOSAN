@@ -9,6 +9,7 @@
 local script_dir = (debug.getinfo(1, 'S').source:match([[^@?(.*[\/])[^\/]-$]])) or "./"
 package.path = script_dir .. "?.lua;" .. package.path
 local deflate = require("vosan_deflate")
+local T = require("vosan_i18n").T
 
 local M = {}
 
@@ -34,14 +35,14 @@ end
 
 local function find_eocd(data)
   local n = #data
-  if n < 22 then return nil, "Plik jest za maly, zeby byl poprawnym archiwum ZIP." end
+  if n < 22 then return nil, T("load.zip_too_small") end
   local lo = math.max(1, n - 65535 - 21)
   for p = n - 21, lo, -1 do
     if data:sub(p, p + 3) == SIG_EOCD then
       return p
     end
   end
-  return nil, "Nie znaleziono struktury End Of Central Directory - plik nie wyglada na poprawny .xlsx."
+  return nil, T("load.zip_no_eocd")
 end
 
 local function parse_central_directory(data, cd_offset, total_entries)
@@ -73,7 +74,7 @@ end
 local function extract_entry(data, entry)
   local lp = entry.local_offset + 1
   if data:sub(lp, lp + 3) ~= SIG_LOCAL then
-    return nil, "Uszkodzony wpis ZIP (bledny offset lokalnego naglowka)."
+    return nil, T("load.zip_bad_offset")
   end
   local fname_len = u16(data, lp + 26)
   local extra_len = u16(data, lp + 28)
@@ -84,11 +85,11 @@ local function extract_entry(data, entry)
   elseif entry.method == 8 then
     local ok, result = pcall(deflate.inflate, raw)
     if not ok then
-      return nil, "Blad dekompresji wpisu ZIP: " .. tostring(result)
+      return nil, T("load.zip_inflate", tostring(result))
     end
     return result
   else
-    return nil, "Nieobslugiwana metoda kompresji w pliku xlsx: " .. tostring(entry.method)
+    return nil, T("load.zip_method", tostring(entry.method))
   end
 end
 
@@ -250,13 +251,13 @@ end
 function M.parse(path)
   local f, open_err = io.open(path, "rb")
   if not f then
-    return nil, "Nie mozna otworzyc pliku: " .. tostring(open_err)
+    return nil, T("load.cannot_open", tostring(open_err))
   end
   local data = f:read("*a")
   f:close()
 
   if not data or #data == 0 then
-    return nil, "Plik jest pusty."
+    return nil, T("load.empty")
   end
 
   local ok, rows_or_err = pcall(function()
@@ -302,11 +303,11 @@ function M.parse(path)
   end)
 
   if not ok then
-    return nil, "Blad odczytu pliku xlsx: " .. tostring(rows_or_err)
+    return nil, T("load.xlsx_read", tostring(rows_or_err))
   end
 
   if #rows_or_err == 0 then
-    return nil, "Nie znaleziono zadnych wierszy w zadnym arkuszu pliku xlsx."
+    return nil, T("load.xlsx_no_rows")
   end
 
   return rows_or_err

@@ -20,6 +20,7 @@
 local vosan_state = require("vosan_state")
 
 local M = {}
+local T = require("vosan_i18n").T
 
 M.MIN_SIZE = 24
 M.MAX_SIZE = 160
@@ -302,7 +303,7 @@ function M.frame(ctx, state, opts)
     | flag(reaper.ImGui_WindowFlags_NoNav)
 
   pcall(reaper.ImGui_SetNextWindowSize, ctx, 900, 400, reaper.ImGui_Cond_FirstUseEver())
-  local visible, open = reaper.ImGui_Begin(ctx, "VOSAN - Okno dla aktora##vosan_prompter", true, flags)
+  local visible, open = reaper.ImGui_Begin(ctx, T("prompter.title") .. "###vosan_prompter", true, flags)
   if visible then
     local ok, err = pcall(function()
       local row = state.selected and state.rows[state.selected]

@@ -6,6 +6,7 @@
 -- (dostepnych w REAPER ReaScript Lua od wielu lat).
 
 local M = {}
+local T = require("vosan_i18n").T
 
 -- === Bit reader =============================================================
 -- DEFLATE: bity pojedynczych wartosci sa pakowane od najmlodszego bitu (LSB)
@@ -108,7 +109,7 @@ local function decode_symbol(br, huff)
     if code - count < first then
       local sym = symbols[index + (code - first) + 1]
       if sym == nil then
-        error("nieprawidlowy kod Huffmana - strumien DEFLATE jest uszkodzony")
+        error(T("deflate.bad_huffman"))
       end
       br.bitbuf, br.bitcnt, br.bytepos = bitbuf, bitcnt, bytepos
       return sym
@@ -118,7 +119,7 @@ local function decode_symbol(br, huff)
     code = code << 1
   end
 
-  error("nieprawidlowy kod Huffmana - strumien DEFLATE jest uszkodzony")
+  error(T("deflate.bad_huffman"))
 end
 
 -- Stale tabele dlugosci/odleglosci (RFC1951 3.2.5)
@@ -176,7 +177,7 @@ local function read_dynamic_tables(br)
       local rep = getbits(br, 7) + 11
       for _ = 1, rep do lengths[i] = 0; i = i + 1 end
     else
-      error("nieprawidlowy symbol dlugosci kodu w bloku DEFLATE")
+      error(T("deflate.bad_code_length"))
     end
   end
 
@@ -241,18 +242,18 @@ function M.inflate(data)
         else
           local li = sym - 257 + 1
           if li < 1 or li > 29 then
-            error("nieprawidlowy symbol dlugosci: " .. tostring(sym))
+            error(T("deflate.bad_length", tostring(sym)))
           end
           local length = LENGTH_BASE[li] + getbits(br, LENGTH_EXTRA[li])
           local dsym = decode_symbol(br, dist_codes)
           local di = dsym + 1
           if di < 1 or di > 30 then
-            error("nieprawidlowy symbol odleglosci: " .. tostring(dsym))
+            error(T("deflate.bad_distance", tostring(dsym)))
           end
           local distance = DIST_BASE[di] + getbits(br, DIST_EXTRA[di])
           local start = outn - distance + 1
           if start < 1 then
-            error("nieprawidlowa odleglosc wsteczna w strumieniu DEFLATE")
+            error(T("deflate.bad_backref"))
           end
           -- kopiowanie musi isc po kolei: przy distance < length czytamy bajty,
           -- ktore wlasnie dopisalismy w tej samej petli
@@ -263,7 +264,7 @@ function M.inflate(data)
         end
       end
     else
-      error("nieobslugiwany typ bloku DEFLATE (btype=3)")
+      error(T("deflate.bad_btype"))
     end
 
     if bfinal == 1 then break end

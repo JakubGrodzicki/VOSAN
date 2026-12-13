@@ -4,6 +4,7 @@
 -- kolumny "Nazwa Skryptu / Postac / Tresc" robi vosan_state.lua.
 
 local M = {}
+local T = require("vosan_i18n").T
 
 local SIG_BOM = "\239\187\191"
 
@@ -148,18 +149,18 @@ end
 function M.parse(path)
   local f, open_err = io.open(path, "rb")
   if not f then
-    return nil, "Nie mozna otworzyc pliku: " .. tostring(open_err)
+    return nil, T("load.cannot_open", tostring(open_err))
   end
   local content = f:read("*a")
   f:close()
 
   if not content or content == "" then
-    return nil, "Plik jest pusty."
+    return nil, T("load.empty")
   end
 
   local ok, rows_or_err = pcall(M.parse_string, content)
   if not ok then
-    return nil, "Blad parsowania CSV: " .. tostring(rows_or_err)
+    return nil, T("load.csv_parse", tostring(rows_or_err))
   end
 
   return rows_or_err

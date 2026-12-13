@@ -10,6 +10,7 @@
 
 local vosan_state = require("vosan_state")
 local regions = require("vosan_regions")
+local T = require("vosan_i18n").T
 
 local M = {}
 
@@ -23,13 +24,11 @@ function M.commit(state, start_pos, end_pos)
   if recorded_row and recorded_row.script_name_safe ~= "" then
     name = recorded_row.script_name_safe
   elseif recorded_row then
-    name = "NIEPRZYPISANE_" .. os.date("%Y%m%d_%H%M%S")
-    state.last_warning = "Wybrana kwestia nie ma nazwy skryptu - region nazwano '" .. name ..
-      "'. Popraw nazwe regionu recznie w REAPERze."
+    name = T("take.unassigned_prefix") .. os.date("%Y%m%d_%H%M%S")
+    state.last_warning = T("take.no_script_name", name)
   else
-    name = "NIEPRZYPISANE_" .. os.date("%Y%m%d_%H%M%S")
-    state.last_warning = "Nie wybrano zadnej kwestii przed nagraniem - region nazwano '" .. name ..
-      "'. Zaznacz wlasciwy wiersz i popraw nazwe regionu recznie."
+    name = T("take.unassigned_prefix") .. os.date("%Y%m%d_%H%M%S")
+    state.last_warning = T("take.no_line_selected", name)
   end
 
   regions.create_or_replace_region(name, start_pos, end_pos)
@@ -58,33 +57,33 @@ function M.assign_selected_item(state)
   -- itemu) reczne przypisanie zrobiloby drugie auto-przejscie obok tego z
   -- watchera.
   if (reaper.GetPlayState() & 4) == 4 or state.recorder_pending then
-    return false, "Nie mozna przypisac itemu w trakcie nagrywania."
+    return false, T("take.assign_while_rec")
   end
 
   local row = state.selected and state.rows[state.selected]
   if not row then
-    return false, "Brak wybranej kwestii - kliknij wiersz w tabeli."
+    return false, T("take.assign_no_line")
   end
   if row.script_name_safe == "" then
-    return false, "Wybrana kwestia nie ma nazwy skryptu."
+    return false, T("take.assign_no_name")
   end
 
   local count = reaper.CountSelectedMediaItems(0)
   if count == 0 then
-    return false, "Zaznacz jeden item na timeline'ie."
+    return false, T("take.assign_select_one")
   elseif count > 1 then
-    return false, "Zaznaczono " .. count .. " itemy - zaznacz dokladnie jeden."
+    return false, T("take.assign_too_many", count)
   end
 
   local item = reaper.GetSelectedMediaItem(0, 0)
   if not item then
-    return false, "Zaznacz jeden item na timeline'ie."
+    return false, T("take.assign_select_one")
   end
   local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
   local len = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
 
   local name = M.commit(state, pos, pos + len)
-  return true, "Przypisano item do kwestii: " .. name
+  return true, T("take.assigned", name)
 end
 
 --- Ctrl+Z: usuwa region kwestii wskazanej przez vosan_state.find_undo_target
@@ -94,7 +93,7 @@ function M.undo_line(state)
   -- Cofniecie zmienia wybrana kwestie. W trakcie nagrywania i tuz po Stop
   -- watcher nazwalby wtedy nowy region nazwa wlasnie cofnietej kwestii.
   if (reaper.GetPlayState() & 4) == 4 or state.recorder_pending then
-    return false, "Nie mozna cofnac kwestii w trakcie nagrywania."
+    return false, T("take.undo_while_rec")
   end
 
   -- row.recorded jest odswiezane okresowo (vosan_ui), a Ctrl+Z moze przyjsc
@@ -104,7 +103,7 @@ function M.undo_line(state)
 
   local target = vosan_state.find_undo_target(state)
   if not target then
-    return false, "Brak nagranej kwestii do cofniecia."
+    return false, T("take.undo_nothing")
   end
 
   local name = state.rows[target].script_name_safe
@@ -113,7 +112,7 @@ function M.undo_line(state)
 
   vosan_state.refresh_recorded_status(state, regions.get_region_names_set())
   state.regions_dirty = true
-  return true, "Cofnieto kwestie (usunieto region): " .. name
+  return true, T("take.undone", name)
 end
 
 return M

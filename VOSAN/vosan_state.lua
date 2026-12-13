@@ -10,8 +10,22 @@
 -- refresh_recorded_status) - nie jest tu trzymany jako osobny stan.
 
 local scroll = require("vosan_scroll")
+local T = require("vosan_i18n").T
 
 local M = {}
+
+-- Wartosc "wszystkie postacie" w state.current_character. To wewnetrzny
+-- znacznik, nie napis: napis zalezy od jezyka (patrz character_label), a
+-- postac w arkuszu moze nazywac sie "Wszystkie" albo "All". Bajt \1 nie
+-- wystepuje w tresci komorek.
+M.ALL_CHARACTERS = "\1all"
+
+--- Napis dla wartosci z listy postaci (znacznik ALL_CHARACTERS -> tekst
+--- w biezacym jezyku, kazda inna wartosc bez zmian).
+function M.character_label(name)
+  if name == M.ALL_CHARACTERS then return T("filter.all_characters") end
+  return name
+end
 
 local INVALID_FS_CHARS = '[\\/:%*%?"<>|]'
 
@@ -42,7 +56,16 @@ end
 -- wielkosc liter. Jesli plik nie ma takiej kolumny, cala funkcja
 -- MC/NPC jest wylaczona i VOSAN dziala jak dotychczas (bez rozroznienia).
 local MC_COLUMN_LABEL = "mc"
-local MC_TRUE_VALUE = "tak"
+-- Wartosci kolumny MC (male litery), ktore oznaczaja glownego bohatera.
+-- Kazda inna wartosc oznacza NPC. Reguly odczytu arkusza nie zaleza od
+-- jezyka interfejsu.
+local MC_TRUE_VALUES = { ["tak"] = true, ["yes"] = true, ["true"] = true, ["1"] = true, ["ano"] = true }
+
+-- Naglowki (male litery), ktore wskazuja kolumne postaci.
+local CHARACTER_COLUMN_LABELS = {
+  ["plik źródłowy"] = true, ["plik zrodlowy"] = true, ["postac"] = true, ["postać"] = true,
+  ["character"] = true, ["source file"] = true, ["speaker"] = true, ["postava"] = true,
+}
 
 function M.new()
   return {
@@ -53,8 +76,8 @@ function M.new()
     mc_column_index = nil,    -- indeks w row.extras kolumny "MC", albo nil gdy plik jej nie ma
     recording_mc = false,     -- false = nagrywamy NPC (MC="Nie"), true = nagrywamy MC (MC="Tak")
     character_col_index = nil, -- indeks w row.extras kolumny "plik zrodlowy"
-    available_characters = {}, -- lista unikalnych postaci z kolumny character_col_index ("Wszystkie" zawsze na poczatku)
-    current_character = "Wszystkie", -- nazwa wybranej postaci lub "Wszystkie"
+    available_characters = {}, -- lista unikalnych postaci z kolumny character_col_index (ALL_CHARACTERS zawsze na poczatku)
+    current_character = M.ALL_CHARACTERS, -- nazwa wybranej postaci lub M.ALL_CHARACTERS
     raw_rows = nil,           -- ostatnio sparsowana surowa siatka (do przeladowania przy zmianie skip_header)
     filter_text = "",
     filtered = {},
@@ -94,7 +117,7 @@ local function determine_extra_labels(raw_rows, skip_header, data_start_i)
     local header = raw_rows[1]
     for i = 2, #header - 1 do
       local label = trim(header[i])
-      labels[#labels + 1] = (label ~= "") and label or ("Kolumna " .. i)
+      labels[#labels + 1] = (label ~= "") and label or T("table.column_n", i)
     end
   end
 
@@ -104,7 +127,7 @@ local function determine_extra_labels(raw_rows, skip_header, data_start_i)
       if #raw_rows[i] > max_cols then max_cols = #raw_rows[i] end
     end
     for i = 2, max_cols - 1 do
-      labels[#labels + 1] = "Kolumna " .. i
+      labels[#labels + 1] = T("table.column_n", i)
     end
   end
 
@@ -181,8 +204,9 @@ function M.load_rows(state, raw_rows, skip_header)
         search_blob = table.concat(blob_buf, "\1", 1, bn):lower(),
         -- etykieta Selectable dla tabeli; jest stala przez cale zycie wiersza,
         -- wiec nie ma powodu skladac jej na nowo w kazdej klatce (vosan_ui)
-        ui_label = (script_name ~= "" and script_name or "(brak nazwy)")
-          .. "##vosanrow" .. row_n,
+        -- Wiersz bez nazwy dostaje etykiete w vosan_ui (napis zalezy od
+        -- jezyka, ktory mozna zmienic w trakcie pracy) - tu zostaje nil.
+        ui_label = (script_name ~= "") and (script_name .. "##vosanrow" .. row_n) or nil,
       }
     end
   end
@@ -193,14 +217,14 @@ function M.load_rows(state, raw_rows, skip_header)
 
   state.mc_column_index = nil
   state.character_col_index = nil
-  state.available_characters = {"Wszystkie"}
-  state.current_character = "Wszystkie"
+  state.available_characters = {M.ALL_CHARACTERS}
+  state.current_character = M.ALL_CHARACTERS
   
   for i, label in ipairs(extra_labels) do
     local l_lower = label:lower()
     if l_lower == MC_COLUMN_LABEL then
       state.mc_column_index = i
-    elseif l_lower == "plik źródłowy" or l_lower == "plik zrodlowy" or l_lower == "postac" or l_lower == "postać" or l_lower == "character" then
+    elseif CHARACTER_COLUMN_LABELS[l_lower] then
       state.character_col_index = i
     end
   end
@@ -229,8 +253,8 @@ function M.load_rows(state, raw_rows, skip_header)
       table.insert(state.available_characters, c)
     end
     table.sort(state.available_characters, function(a, b)
-      if a == "Wszystkie" then return true end
-      if b == "Wszystkie" then return false end
+      if a == M.ALL_CHARACTERS then return true end
+      if b == M.ALL_CHARACTERS then return false end
       return a < b
     end)
   end
@@ -241,7 +265,7 @@ function M.load_rows(state, raw_rows, skip_header)
   -- alokacji stringow na sekunde. Tutaj robimy to raz.
   if state.mc_column_index then
     for _, row in ipairs(rows) do
-      row.is_mc = ((row.extras[state.mc_column_index] or ""):lower() == MC_TRUE_VALUE)
+      row.is_mc = MC_TRUE_VALUES[trim(row.extras[state.mc_column_index]):lower()] == true
     end
   end
 
@@ -258,7 +282,7 @@ end
 --- kazdy wiersz "pasuje" - funkcja MC/NPC jest wtedy nieaktywna.
 function M.row_matches_target(state, row)
   -- Najpierw filtr postaci (plik zrodlowy)
-  if state.character_col_index and state.current_character ~= "Wszystkie" then
+  if state.character_col_index and state.current_character ~= M.ALL_CHARACTERS then
     local char_val = row.extras[state.character_col_index] or ""
     if char_val ~= state.current_character then
       return false
@@ -309,7 +333,7 @@ function M.refresh_filter(state)
 
   local char_i = state.character_col_index
   local char_want = state.current_character
-  local by_char = char_i ~= nil and char_want ~= nil and char_want ~= "Wszystkie"
+  local by_char = char_i ~= nil and char_want ~= nil and char_want ~= M.ALL_CHARACTERS
 
   -- Brak jakiegokolwiek zawezenia - przepisujemy indeksy bez sprawdzania.
   if not by_char and q == "" then

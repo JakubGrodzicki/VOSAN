@@ -12,14 +12,10 @@ local info = debug.getinfo(1, 'S')
 local script_path = info.source:match([[^@?(.*[\/])[^\/]-$]]) or "./"
 package.path = script_path .. "?.lua;" .. package.path
 
+local T = require("vosan_i18n").T
+
 if not reaper.APIExists('ImGui_CreateContext') then
-  reaper.ShowMessageBox(
-    "Ten skrypt wymaga wtyczki ReaImGui.\n\n" ..
-    "Zainstaluj ja przez: Extensions > ReaPack > Browse packages,\n" ..
-    "wpisz \"ReaImGui\", zainstaluj pakiet \"ReaImGui: ReaScript binding for Dear ImGui\",\n" ..
-    "a nastepnie zrestartuj REAPER i uruchom skrypt ponownie.\n\n" ..
-    "Jesli w menu Extensions nie ma ReaPack, zainstaluj go najpierw z reapack.com.",
-    "VOSAN - brakujaca wtyczka", 0)
+  reaper.ShowMessageBox(T("boot.no_imgui.body"), T("boot.no_imgui.title"), 0)
   return
 end
 
@@ -67,12 +63,11 @@ local function loop()
   local ok_rec, err_rec = pcall(recorder.poll, on_recording_finished)
   if not ok_rec then
     consecutive_rec_errors = consecutive_rec_errors + 1
-    reaper.ShowConsoleMsg("VOSAN blad (recorder): " .. tostring(err_rec) .. "\n")
+    reaper.ShowConsoleMsg(T("boot.console.recorder", tostring(err_rec)))
     if consecutive_rec_errors >= MAX_CONSECUTIVE_REC_ERRORS then
       reaper.ShowMessageBox(
-        "VOSAN zatrzymal watcher nagrywania po " .. MAX_CONSECUTIVE_REC_ERRORS ..
-        " kolejnych bledach.\n\nOstatni blad:\n" .. tostring(err_rec),
-        "VOSAN - watcher nagrywania zatrzymany", 0)
+        T("boot.rec_stopped.body", MAX_CONSECUTIVE_REC_ERRORS, tostring(err_rec)),
+        T("boot.rec_stopped.title"), 0)
       return
     end
   else
@@ -84,22 +79,10 @@ local function loop()
   local ok_ui, result = pcall(ui.frame, ctx, state)
   if not ok_ui then
     consecutive_ui_errors = consecutive_ui_errors + 1
-    reaper.ShowConsoleMsg("VOSAN blad (ui): " .. tostring(result) .. "\n")
+    reaper.ShowConsoleMsg(T("boot.console.ui", tostring(result)))
     if consecutive_ui_errors >= MAX_CONSECUTIVE_UI_ERRORS then
-      reaper.ShowMessageBox(
-        "VOSAN nie moze narysowac okna i zostal zatrzymany, zeby nie pokazywac\n" ..
-        "tego samego bledu w kolko.\n\n" ..
-        "Ostatni blad:\n" .. tostring(result) .. "\n\n" ..
-        "Najczestsza przyczyna: niezgodnosc silnika graficznego ReaImGui z\n" ..
-        "ustawieniami HiDPI. Sprobuj po kolei:\n" ..
-        "  - Preferences > General > Advanced UI/system tweaks >\n" ..
-        "    ustaw tryb HiDPI na \"Multimonitor aware (recommended)\",\n" ..
-        "  - wylacz nadpisanie skalowania DPI we wlasciwosciach pliku\n" ..
-        "    reaper.exe w systemie Windows (zakladka Zgodnosc),\n" ..
-        "  - jesli to nie pomoze: tryb HiDPI \"Multimonitor aware v2\",\n" ..
-        "  - albo Preferences > Plug-ins > ReaImGui > wybierz inny renderer.\n" ..
-        "Po zmianie ustawien zrestartuj REAPER i uruchom VOSAN ponownie.",
-        "VOSAN - okno zatrzymane", 0)
+      reaper.ShowMessageBox(T("boot.ui_stopped.body", tostring(result)),
+        T("boot.ui_stopped.title"), 0)
       return
     end
   else

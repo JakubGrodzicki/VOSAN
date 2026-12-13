@@ -5,6 +5,7 @@
 -- jednoczesnie sluzy jako naturalny wskaznik postepu nagrywania.
 
 local M = {}
+local T = require("vosan_i18n").T
 
 --- Zbior nazw wszystkich regionow ({[nazwa]=true}) - do szybkiego sprawdzania
 --- statusu "nagrane" bez powtarzania enumeracji dla kazdego wiersza.
@@ -55,7 +56,7 @@ function M.create_or_replace_region(name, start_pos, end_pos)
 
   local idx = reaper.AddProjectMarker2(0, true, start_pos, end_pos, name, -1, 0)
 
-  reaper.Undo_EndBlock("VOSAN: region '" .. name .. "'", -1)
+  reaper.Undo_EndBlock(T("undo.region", name), -1)
   return idx
 end
 
@@ -89,7 +90,7 @@ function M.delete_regions_by_name(name)
       deleted = deleted + 1
     end
   end
-  reaper.Undo_EndBlock("VOSAN: usun region '" .. name .. "'", -1)
+  reaper.Undo_EndBlock(T("undo.delete_region", name), -1)
   return deleted
 end
 
